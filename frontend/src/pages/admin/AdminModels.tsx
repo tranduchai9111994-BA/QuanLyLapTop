@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatDateTime } from '../../utils/format';
-import { Alert, Button, Card, Collapse, Input, Modal, Popconfirm, Radio, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Collapse, Input, Modal, Popconfirm, Radio, Space, Table, Tag, Tooltip as AntTooltip, Typography, message } from 'antd';
 import { CheckCircleOutlined, DeleteOutlined, HistoryOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
 import { api } from '../../lib/api';
@@ -209,11 +209,12 @@ export function AdminModels() {
             dataIndex: 'trainedAt',
             render: (v: string) => formatDateTime(v),
           },
-          { title: 'Ghi chú', dataIndex: 'note', render: (v: string | null) => v ?? '—' },
+          { title: 'Ghi chú', dataIndex: 'note', ellipsis: true, width: 160, render: (v: string | null) => v ?? '—' },
           {
             title: '',
+            width: 190, // đủ chỗ cho nút Xem chi tiết + nút Xóa (chỉ icon) để cột thao tác không bị cắt
             render: (_: unknown, r: ModelVersionRow) => (
-              <>
+              <Space size={8} wrap={false}>
                 <Button size="small" icon={<HistoryOutlined />} onClick={() => setDetail(r)}>
                   Xem chi tiết
                 </Button>
@@ -226,12 +227,12 @@ export function AdminModels() {
                     okButtonProps={{ danger: true }}
                     onConfirm={() => remove(r.version)}
                   >
-                    <Button size="small" danger icon={<DeleteOutlined />} style={{ marginLeft: 8 }}>
-                      Xóa
-                    </Button>
+                    <AntTooltip title="Xóa">
+                      <Button size="small" danger icon={<DeleteOutlined />} aria-label="Xóa" />
+                    </AntTooltip>
                   </Popconfirm>
                 )}
-              </>
+              </Space>
             ),
           },
         ]}
