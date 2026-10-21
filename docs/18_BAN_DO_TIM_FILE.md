@@ -40,6 +40,9 @@ Từ khóa tiếng Anh trong tên file:
 | `train` | huấn luyện | `lifecycle/train.py` |
 | `evaluate` | đánh giá | `lifecycle/evaluate.py` |
 | `registry` | sổ đăng ký phiên bản mô hình, ghi `LATEST` | `lifecycle/registry.py` |
+| `segment_explain` | dựng số liệu toán học (z-score, khoảng cách, phiếu) cho cửa sổ "Chi tiết" | `models/segment_explain.py` |
+| `inspect_model` | in trung bình/độ lệch chuẩn của mô hình đã lưu (docs/17) | `lifecycle/inspect_model.py` |
+| `labelExport` | dựng file CSV nhãn đã duyệt | `backend/src/modules/labels/labelExport.ts` |
 
 ## 3. Tìm bằng từ khóa thay vì nhớ đường dẫn
 
@@ -60,6 +63,10 @@ Từ khóa tiếng Anh trong tên file:
 | Trang "Quản lý mô hình" trên giao diện | `frontend/src/pages/admin/AdminModels.tsx` | thấy trên màn hình, trang Admin |
 | Màn "Cấu hình tri thức" (sửa ngưỡng) | `frontend/src/pages/admin/AdminKnowledge.tsx` (giao diện) và `backend/src/modules/knowledge/` (xử lý) | một chức năng có hai nửa: mặt tiền và quầy giao dịch |
 | Hàng đợi "Duyệt nhãn" | `frontend/src/pages/admin/AdminReviewQueue.tsx` (giao diện), `backend/src/modules/labels/labels.routes.ts` (dữ liệu) | cùng quy tắc |
+| Cửa sổ "Chi tiết" 5 bước (z-score, khoảng cách, phiếu, ngưỡng) | `frontend/src/components/admin/SegmentMathModal.tsx` (giao diện), `ml-service/app/models/segment_explain.py` (số liệu), `backend/src/modules/laptops/segment.service.ts` (cầu nối) | giao diện dùng chung cho form Laptop và Duyệt nhãn |
+| Xuất nhãn đã duyệt ra CSV | `backend/src/modules/labels/labels.routes.ts` (route `/export`) và `labelExport.ts` | nghiệp vụ, chức năng labels |
+| Xóa/Huấn luyện/Đưa vào sử dụng một phiên bản mô hình | `backend/src/modules/models/models.routes.ts` (điều phối), `ml-service/app/main.py` (route `/models/...`, `/train`) | backend giữ dòng DB, ML giữ thư mục artifacts |
+| Lệnh xem trung bình / độ lệch chuẩn | `ml-service/app/lifecycle/inspect_model.py` | nhà máy: công cụ soi phiên bản đã lưu |
 
 ## 5. Hai nhầm lẫn hay gặp
 
@@ -72,17 +79,26 @@ Từ khóa tiếng Anh trong tên file:
 D:\QL_Laptop
   frontend/src/           giao diện (React)
     pages/admin/          các trang Admin: Admin<Chức năng>.tsx
-    components/ lib/ theme/ constants/ utils/
+    components/smart/     thành phần dùng chung khách hàng (AiBadge, RecommendationCard...)
+    components/admin/     CrudTable, SegmentSuggester, SegmentMathModal
+    lib/ theme/ constants/ utils/
+  frontend/scripts/       check-no-hardcoded-colors.mjs (chạy trong npm run lint)
   backend/src/            nghiệp vụ (Express + Prisma + SQL Server)
     modules/<chức năng>/  mỗi chức năng một thư mục: .routes.ts + .service.ts
     config/ lib/ middlewares/ constants/
+    modules/jobs/         alertScan.ts, snapshotSync.ts (cron, không có routes)
+  backend/prisma/         schema, migration, seed
+  backend/scripts/        seedReviewQueue.ts, seedAlerts.ts, seedKnowledgePins.ts (dữ liệu mẫu cho demo)
   ml-service/             AI (FastAPI + scikit-learn)
     app/data/             nguyên liệu: đọc dữ liệu, đặc trưng, kiểm tra định dạng
-    app/models/           công thức: Mô hình A, B, C
-    app/lifecycle/        nhà máy: huấn luyện, đánh giá, lưu phiên bản
+    app/models/           công thức: Mô hình A, B, C, giải thích toán học (segment_explain.py)
+    app/lifecycle/        nhà máy: huấn luyện, đánh giá, lưu phiên bản, inspect_model.py, split_ratio.py
     app/main.py           cửa vào của ML service
     artifacts/            thành phẩm: mô hình đã học, ảnh, LATEST
-    data/                 dữ liệu thô và đã xử lý (catalog_vn.csv)
     tests/                kiểm thử
+  data/                   (ở thư mục gốc, ngoài ml-service) dữ liệu và script sinh dữ liệu: processed/catalog_vn.csv, generate_catalog.py
+  scripts/                script chụp ảnh kiểm thử giao diện, kiểm tương phản màu (Python)
+  crud_test_screenshots/  ảnh kiểm thử sinh ra từ scripts/
   docs/                   tài liệu (file này nằm ở đây)
+  start-smartlap.* / stop-smartlap.*  bật/tắt cả ba dịch vụ
 ```

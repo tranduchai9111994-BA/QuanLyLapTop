@@ -25,6 +25,7 @@
 | `primary-600` | `#1559C1` | Hover nút chính |
 | `primary-700` | `#0F4494` | Active, chữ trên nền primary-50 |
 | `ai-500` | `#06B6D4` | Yếu tố AI (xanh lơ) |
+| `chart-need` (`chartNeed`) | `#F97316` | Cam sáng riêng cho đối tượng "Bạn cần" trên radar; cũng dùng làm màu icon menu admin (Benchmark CPU) |
 | `ai-gradient` | `linear-gradient(135deg, #1A73E8 0%, #06B6D4 100%)` | Huy hiệu AI, thanh điểm phù hợp, hero |
 | `bg-page` | `#F5F9FF` | Nền trang |
 | `bg-surface` | `#FFFFFF` | Thẻ, bảng, modal |
@@ -55,7 +56,7 @@
 > Đã kiểm: chữ trắng trên 4 màu phân khúc đạt 5,2–5,9:1; chữ màu phân khúc trên nền nhạt tương ứng đạt ≥ 4,6:1. `primary-500` trên trắng đạt 4,51:1 (vừa đủ AA) — chữ nhỏ trên nền `primary-50` dùng `primary-700` (8,4:1). Không dùng chữ trắng trên `ai-500` (chỉ ~2,4:1) — chữ trên gradient AI phải đậm và cỡ ≥ 14 px, hoặc dùng chữ `primary-700` trên `primary-50`.
 
 ### 2.3 Bảng màu biểu đồ (Recharts)
-Chuỗi mặc định: `#1A73E8, #06B6D4, #0F766E, #C2410C, #9333EA, #64748B`. Radar: hồ sơ lý tưởng nét đứt `#06B6D4` fill 15%; máy đang xem nét liền `#1A73E8` fill 25%.
+Chuỗi mặc định: `#1A73E8, #06B6D4, #0F766E, #C2410C, #9333EA, #64748B`. Radar (`RadarComparison`): "Bạn cần" nét đứt cam `chartNeed` `#F97316` (viền 2,5 px, fill 18%); "Máy này" nét liền `#1A73E8` (viền 2,5 px), fill dải chuyển `primary-500` → `ai-500` (độ đục 75% → 55%).
 
 ## 3. Chữ
 
@@ -81,7 +82,7 @@ Chuỗi mặc định: `#1A73E8, #06B6D4, #0F766E, #C2410C, #9333EA, #64748B`. R
   - `shadow-sm`: `0 1px 2px rgba(26,115,232,0.06)`
   - `shadow-md`: `0 4px 16px rgba(26,115,232,0.08)` — thẻ mặc định
   - `shadow-lg`: `0 12px 32px rgba(26,115,232,0.14)` — thẻ hover, modal
-- Chuyển động: 180 ms `cubic-bezier(0.2, 0, 0, 1)`; thẻ hover nhấc `translateY(-2px)`. Tôn trọng `prefers-reduced-motion`.
+- Chuyển động: mục tiêu thiết kế là 180 ms `cubic-bezier(0.2, 0, 0, 1)`, thẻ hover nhấc `translateY(-2px)` — **hiện code chưa cài hiệu ứng hover này** (chỉ dùng chuyển động mặc định của AntD). Phần tôn trọng `prefers-reduced-motion` đã có trong `global.css` (tắt mọi transition/animation).
 
 ## 5. Theme Ant Design
 
@@ -145,10 +146,11 @@ Bọc `<ConfigProvider theme={antdTheme} locale={viVN}>` + `dayjs.locale('vi')`.
 ### 6.2 Khu vực quản trị (sidebar)
 Sider trắng 240 px (thu gọn 72 px, trạng thái thu gọn lưu `localStorage`); dưới 768 px ẩn hẳn Sider, thay bằng nút "☰" mở Drawer trái. Nhóm menu (`type: 'group'` của AntD Menu):
 - **Tổng quan** — chỉ hiện với vai trò ADMIN: Dashboard.
-- **Dữ liệu** — mọi vai trò: Hãng máy, Benchmark CPU, Benchmark GPU, Laptop, Quản lý giá, Duyệt nhãn (có `Badge` số lượng đang chờ).
+- **Dữ liệu** — mọi vai trò: Hãng máy, Benchmark CPU, Benchmark GPU, Laptop, Quản lý giá, Duyệt nhãn (có `Badge` số lượng đang chờ, cập nhật ngay khi duyệt xong một máy).
 - **✨ Trí tuệ** — chỉ ADMIN: Quản lý mô hình, Cấu hình tri thức, Phân tích phản hồi.
 - **Hệ thống** — chỉ ADMIN: Người dùng & nhật ký (1 màn có 2 tab).
-Header quản trị có nút "Xem như khách hàng" (mở `/` ở tab mới) và "Đăng xuất".
+Mỗi mục menu có icon riêng với **màu khác nhau** lấy từ token (Dashboard `primary-500`, Hãng máy `warning`, CPU `chartNeed`, GPU `ai-500`, Laptop/Duyệt nhãn/Quản lý mô hình/Người dùng lấy màu 4 phân khúc, Quản lý giá `success`, Cấu hình tri thức `primary-600`, Phân tích phản hồi `error`); khi Sider thu gọn 72 px chỉ còn icon.
+Header quản trị hiện tên + vai trò (ẩn trên mobile), nút "Xem như khách hàng" (mở `/` ở tab mới) và "Đăng xuất" (trên mobile chỉ còn icon). STAFF vào `/admin` được chuyển tới Laptop, ADMIN tới Dashboard.
 
 ### 6.3 Breakpoint
 | Tên | Rộng | Lưới thẻ kết quả |
@@ -216,14 +218,15 @@ Biểu đồ radar Recharts so sánh "Bạn cần" vs "Máy này" trên 6 trục
 Hiển thị 1 dòng chữ trong danh sách, tự đổi luân phiên trong lúc chờ tải (07 mục 8).
 
 ### 7.13 Component khu quản trị (`src/components/admin/`)
-- `CrudTable`: bảng CRUD dùng chung cho nhiều thực thể (Hãng máy, Benchmark CPU/GPU, Laptop) — tìm kiếm phía client, xuất/nhập Excel, form dạng lưới 2 cột khi có nhiều trường.
-- `SegmentSuggester`: khi thêm/sửa laptop, gọi `/laptops/predict-segment` để Mô hình A gợi ý phân khúc kèm độ tin cậy và k láng giềng đã "bỏ phiếu" (dùng lại `ConfidenceIndicator`), tự điền vào ô "Phân khúc" nếu còn trống.
+- `CrudTable`: bảng CRUD dùng chung cho nhiều thực thể (Hãng máy, Benchmark CPU/GPU, Laptop) — tìm kiếm phía client, xuất/nhập Excel, phân trang 10 dòng, số hiển thị có dấu chấm ngăn nghìn (`formatNumber`). Cột thao tác gọn, chỉ có icon Sửa (bút chì) và Xóa (thùng rác, có Popconfirm), không cố định bên phải. Form Thêm/Sửa dạng lưới khi > 4 trường (popup 720 px, 2 cột); > 8 trường (như Laptop) thì popup 1040 px, 3 cột.
+- `SegmentSuggester`: khi thêm/sửa laptop, gọi `/laptops/predict-segment` để Mô hình A gợi ý phân khúc kèm độ tin cậy và k láng giềng đã "bỏ phiếu" (dùng lại `ConfidenceIndicator`), tự điền vào ô "Phân khúc" nếu còn trống. Có icon "!" mở `SegmentMathModal`.
+- `SegmentMathModal`: cửa sổ "Chi tiết" (rộng gần toàn màn hình, tối đa 1500 px) trình bày 5 bước toán học của Mô hình A: chuẩn hóa z-score, đo khoảng cách tới các máy đã ghi nhớ (800 máy ở mô hình hiện tại), 7 láng giềng bỏ phiếu, đếm phiếu, so với ngưỡng tin cậy. Mở từ `SegmentSuggester` (form Laptop) và từ nút "Chi tiết" ở Duyệt nhãn (tính lại bằng mô hình đang dùng, nêu rõ khi khác nhãn đang lưu).
 
 ## 8. Trạng thái bắt buộc
 
 | Trạng thái | Cách hiển thị | Câu chữ mẫu |
 |---|---|---|
-| Đang tải kết quả | Skeleton 3 thẻ + dòng chữ luân phiên | "Đang so sánh 312 mẫu laptop…", "Đang tìm máy gần nhu cầu của bạn…" |
+| Đang tải kết quả | Skeleton 3 thẻ + dòng chữ luân phiên | "Đang so sánh 1.000 mẫu laptop…", "Đang tìm máy gần nhu cầu của bạn…" |
 | Rỗng (không máy nào) | Minh họa + 2 gợi ý hành động | "Chưa có máy khớp mọi điều kiện. Thử nới ngân sách hoặc bỏ bớt yêu cầu bắt buộc." |
 | Đã nới ngân sách | Alert info | "Chỉ có 2 máy trong ngân sách nên hệ thống đã mở rộng thêm 10%." |
 | Dự phòng | `FallbackBanner` | (7.7) |
@@ -239,18 +242,9 @@ Hiển thị 1 dòng chữ trong danh sách, tự đổi luân phiên trong lúc
 ## 10. Quy tắc code giao diện
 
 - Token ở `src/theme/tokens.ts`, xuất cả dạng CSS variable ở `src/theme/global.css` (`--primary-500` …).
-- ESLint cấm hex trong `.tsx`:
-```js
-// .eslintrc.cjs
-rules: {
-  'no-restricted-syntax': ['warn', {
-    selector: "Literal[value=/^#([0-9a-fA-F]{3}){1,2}$/]",
-    message: 'Không hardcode mã màu — dùng token trong src/theme/tokens.ts',
-  }],
-}
-```
-- Component dùng chung ở `src/components/smart/`: `AiBadge`, `ConfidenceIndicator`, `DiscountBadge`, `ExplainDrawer`, `FallbackBanner` (+ `BudgetRelaxedBanner`), `LaptopThumbnail`, `LoadingMessages`, `MatchScore`, `NeedTextInput`, `PrioritySlider`, `RadarComparison`, `SegmentTag`, `RecommendationCard`. Component khu quản trị ở `src/components/admin/`: `CrudTable`, `SegmentSuggester`.
-- Định dạng ở `src/utils/format.ts`: `formatVnd`, `formatShortVnd`, `formatKg`, `formatPct`.
+- Dự án dùng `oxlint` (không phải ESLint; oxlint không cho tự viết rule kiểu `no-restricted-syntax`) nên việc cấm hex trong `.tsx` do script `frontend/scripts/check-no-hardcoded-colors.mjs` đảm nhiệm, chạy trong `npm run lint` (`oxlint && node scripts/check-no-hardcoded-colors.mjs`). Script quét mọi `.tsx` dưới `src/`, báo lỗi nếu thấy chuỗi hex, trừ 3 file được phép: `theme/tokens.ts`, `theme/antdTheme.ts`, `components/smart/LaptopThumbnail.tsx` (màu logo hãng + SVG minh họa).
+- Component dùng chung ở `src/components/smart/`: `AiBadge`, `ConfidenceIndicator`, `DiscountBadge`, `ExplainDrawer`, `FallbackBanner` (+ `BudgetRelaxedBanner`), `LaptopThumbnail`, `LoadingMessages`, `MatchScore`, `NeedTextInput`, `PrioritySlider`, `RadarComparison`, `SegmentTag`, `RecommendationCard`. Component khu quản trị ở `src/components/admin/`: `CrudTable`, `SegmentSuggester`, `SegmentMathModal`.
+- Định dạng ở `src/utils/format.ts`: `formatVnd`, `formatNumber` (số có dấu chấm nghìn, phẩy thập phân), `formatShortVnd`, `formatKg`, `formatPct`, `formatInch`, `formatDateTime` (`hh:mm:ss dd/mm/yyyy`, múi giờ Asia/Ho_Chi_Minh).
 
 ## 11. Truy cập (a11y)
 - Tương phản ≥ 4,5:1 cho chữ thường, kiểm bằng công cụ tương phản trước khi chốt màu mới.
@@ -259,7 +253,7 @@ rules: {
 - Ảnh laptop có `alt` = tên máy.
 
 ## 12. Checklist duyệt UI trước khi merge
-- [ ] Không có hex trong `.tsx` (ESLint sạch)
+- [ ] Không có hex trong `.tsx` (`npm run lint` sạch)
 - [ ] Đủ 4 trạng thái: tải / rỗng / lỗi / dự phòng
 - [ ] Chuỗi 100% tiếng Việt có dấu, số định dạng vi-VN
 - [ ] Hiển thị đúng ở 375 px và 1440 px

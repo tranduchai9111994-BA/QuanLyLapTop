@@ -22,15 +22,15 @@ cd ml-service; python -m app.lifecycle.inspect_model
 Xem một **phiên bản cụ thể** (thay bằng tên thư mục trong `ml-service/artifacts/`):
 
 ```
-python -m app.lifecycle.inspect_model clf-2026.09.27-012747
+python -m app.lifecycle.inspect_model clf-2026.09.27-160831
 ```
 
 Không ghi tên phiên bản thì lệnh đọc bản đang dùng, tên được ghi trong file `ml-service/artifacts/LATEST`.
 
-## 2. Đầu ra mẫu (bản đang dùng `clf-2026.09.27-012747`)
+## 2. Đầu ra mẫu (bản đang dùng `clf-2026.09.27-160831`)
 
 ```
-Phiên bản: clf-2026.09.27-012747
+Phiên bản: clf-2026.09.27-160831
 Mô hình gồm 2 bước nối nhau: ['prep', 'knn']  (chuẩn hóa -> kNN)
 
 BƯỚC 'prep' - chuẩn hóa: trung bình / độ lệch chuẩn đã học trên tập huấn luyện
@@ -70,8 +70,8 @@ Ví dụ cột cân nặng: máy nặng 1,2 kg có z = (1,2 − 1,8325) ÷ 0,565
 
 | Câu hỏi | Trả lời |
 |---|---|
-| Ai tính? | `StandardScaler` (dòng `("sc", StandardScaler())` ở `ml-service/app/data/features.py`), tính lúc huấn luyện |
-| Tính trên dữ liệu nào? | 800 máy huấn luyện: `train_test_split(test_size=0.2, stratify, random_state=42)` ở `ml-service/app/lifecycle/train.py` dòng 47 |
+| Ai tính? | `StandardScaler` (dòng `("sc", StandardScaler())` ở `ml-service/app/data/features.py`, có 2 chỗ: nhóm RAM/SSD sau `log2` và nhóm 7 cột số thường), tính lúc huấn luyện |
+| Tính trên dữ liệu nào? | 800 máy huấn luyện: `train_test_split(test_size=0.2, stratify, random_state=42)` ở `ml-service/app/lifecycle/train.py` (khoảng dòng 89) |
 | Lưu ở đâu? | Trong `ml-service/artifacts/<phiên bản>/model.joblib` (file nhị phân, VS Code không mở được) |
 | Công thức độ lệch chuẩn | √( tổng (x − trung bình)² ÷ n ), chia n (Excel: `STDEV.P`) |
 | Kiểm bằng Excel | Mở `data/processed/catalog_vn.csv`, cột cân nặng, dùng `AVERAGE` và `STDEV.P`. Ra khoảng 1,8342 và 0,5672 (tính trên **cả 1.000 máy**, khác một chút so với 1,8325 và 0,5652 của 800 máy huấn luyện) |

@@ -66,12 +66,13 @@ Nhận `location.state` gồm `{ result?, requestBody? }`. Nếu chỉ có `requ
 Bố cục ≥ 992 px (lg): cột trái danh sách thẻ, cột phải panel dính (radar + `SegmentTag` + trọng số); dưới 992 px: 2 cột không panel; dưới 768 px (md): 1 cột.
 
 - **Số lượng hiển thị**: `Segmented` 3/5/8/10 (`TOPN_OPTIONS`) — gọi lại API.
-- **Sắp xếp cục bộ** (`localSort`, không gọi lại API/không ghi event): `Segmented` "Phù hợp nhất" (mặc định, giữ nguyên thứ tự backend trả về) / "Giá thấp" / "Hiệu năng cao".
+- **Sắp xếp cục bộ** (`localSort`, không gọi lại API/không ghi event): `Segmented` "Phù hợp nhất" (mặc định, giữ nguyên thứ tự backend trả về) / "Giá thấp" / "Hiệu năng cao". Nhãn "Sắp xếp" và thanh này tự xuống dòng (`flex-wrap`) trên mobile để không tràn ngang.
 - Danh sách: `RecommendationCard` × N (07 §7.4).
 - Nút Thích/Không thích khoá sau khi bấm: `RecommendationCard.tsx` lưu `localStorage` với khoá `smartlap_feedback_{sessionId}_{laptopId}`, disable cả 2 nút khi đã có phản hồi lưu.
 - "Vì sao gợi ý?" → `ExplainDrawer` (truyền `modelVersion` từ `result.modelVersion`).
 - "+ So sánh" → ghi event `ADD_COMPARE`, thêm vào danh sách so sánh dùng chung (`toggleCompareId`, tối đa 3 máy).
-- Cuối danh sách: khối "Không thấy máy ưng ý?" với 2 nút hành động.
+- Cuối danh sách: khối "Không thấy máy ưng ý?" với 2 nút hành động ("Thử ưu tiên khác" → `/wizard`, "Xem toàn bộ danh mục" → `/laptops`). Khi đã chọn ≥ 2 máy so sánh, hiện thanh dính cuối trang "So sánh N máy đã chọn" → `/compare?ids=...`.
+- Danh sách rỗng: `Empty` "Chưa tìm được máy nào khớp toàn bộ yêu cầu của bạn" + nút "Sửa lại nhu cầu" / "Tự xem danh mục". Lỗi tải: `Result` lỗi + nút "Thử lại". Vào thẳng `/results` không có state: `Result` "Chưa có kết quả" + nút "Bắt đầu tư vấn".
 - `FallbackBanner` / `BudgetRelaxedBanner` hiện khi `result.mode === 'FALLBACK'` hoặc `result.budgetRelaxed`.
 
 ## 5. Chi tiết laptop `/laptop/:id`
@@ -82,7 +83,7 @@ Bố cục ≥ 992 px (lg): cột trái danh sách thẻ, cột phải panel dí
 - **"Máy tương tự"**: lưới CSS tự co giãn (`grid-template-columns: repeat(auto-fill, minmax(200px,1fr))`, không phải carousel), mỗi thẻ có Tag chênh lệch giá (`Đắt hơn N%` màu đỏ / `Rẻ hơn N%` màu xanh / `Cùng mức giá`) và 1 dòng nêu **khác biệt lớn nhất** so với máy đang xem (hàm `biggestDifference()`, so trên trọng lượng/RAM/SSD/tần số quét/dung lượng pin; nếu không có khác biệt đáng kể → "Cấu hình gần như tương đương"). Nếu không có máy tương tự nào, hiện `Result status="info"` với nút "Xem toàn bộ danh mục".
 
 ## 6. Danh mục `/laptops`
-- Bộ lọc (phân khúc, giá, hãng, RAM, trọng lượng), lưới thẻ, phân trang, sắp xếp, tìm kiếm tên.
+- `Segmented` phân khúc (có số lượng từng phân khúc); khối bộ lọc: sắp xếp nhiều tiêu chí bằng `Checkbox` (thứ tự chọn = mức ưu tiên, hai chiều của cùng một tiêu chí loại trừ nhau; mặc định giá tăng dần), khoảng giá (`Slider` range 0–80 triệu), RAM tối thiểu (8/16/32/64 GB), hãng (chọn nhiều), tìm theo tên, checkbox "Chỉ máy có card rời". Lưới thẻ, phân trang 12 máy/trang. (Không có bộ lọc trọng lượng.)
 - Banner đầu trang: **"Không biết chọn gì? Để AI tư vấn ✨"** kèm nút "Bắt đầu tư vấn" → `navigate('/wizard')`.
 
 ## 7. So sánh `/compare?ids=`
@@ -114,36 +115,39 @@ Bố cục ≥ 992 px (lg): cột trái danh sách thẻ, cột phải panel dí
 - "Cảnh báo đang mở": nếu rỗng hiện `Alert type="success"`; ngược lại `Table` cột Mức (Tag theo `severity`: INFO xanh dương, WARN cam, CRITICAL đỏ), Mã, Nội dung, Lúc, nút "Đánh dấu đã xử lý" (`PATCH /dashboard/alerts/:id/resolve`).
 
 ## 13. Hãng máy `/admin/brands`
-`CrudTable` (07 §7.13) quản lý danh sách hãng: tìm kiếm client-side, thêm/sửa qua Modal form, xuất/nhập Excel.
+`CrudTable` (07 §7.13) quản lý danh sách hãng (Tên hãng, Mức uy tín `tier` 1–5 — dùng làm đặc trưng `brand_tier` của Mô hình B): tìm kiếm client-side, thêm/sửa qua Modal form, xuất/nhập Excel.
 
 ## 14. Benchmark CPU / GPU `/admin/benchmarks/cpu`, `/admin/benchmarks/gpu`
 - 2 route riêng, cùng dùng `CrudTable` với các trường chung: Mã tra cứu (pattern), Tên hiển thị, Điểm PassMark thô, Điểm chuẩn hoá (0–100), Nguồn tra cứu, Ngày tra. GPU có thêm "Card rời" (boolean) và "VRAM (GB)".
 - Khi **sửa** một điểm đã có (không áp dụng lúc thêm mới): `renderFormExtra` hiện `Alert type="warning"` — **"Thay đổi điểm sẽ ảnh hưởng mọi máy dùng linh kiện này"** kèm mô tả về việc cập nhật lại `performanceIdx`/`valueIdx` của toàn bộ laptop gắn linh kiện đó.
 
 ## 15. Laptop `/admin/laptops`
-- `CrudTable` với đầy đủ trường thông số (SKU, tên, hãng, CPU/GPU chọn từ bảng benchmark có sẵn, RAM/SSD/màn hình/độ phân giải/tần số quét chọn từ danh sách giá trị chuẩn, sRGB, trọng lượng, pin, giá).
-- Cột/ô "Phân khúc": chọn thủ công hoặc để trống cho AI tự gán; khối `SegmentSuggester` trong form gọi `/laptops/predict-segment`, hiển thị `ConfidenceIndicator` + nhãn đề xuất + tự điền nếu ô còn trống.
+- `CrudTable` (tải `GET /laptops?pageSize=1000`) với đầy đủ trường thông số (SKU, tên, hãng, CPU/GPU chọn từ bảng benchmark có sẵn, RAM/SSD/màn hình/độ phân giải/tần số quét chọn từ danh sách giá trị chuẩn, sRGB, trọng lượng, pin, giá). Form Thêm/Sửa là popup 3 cột; từng cột bảng có độ rộng đặt riêng (tránh bị bóp cột); giá hiển thị có dấu chấm nghìn; cột thao tác chỉ icon Sửa/Xóa.
+- Cột/ô "Phân khúc": chọn thủ công hoặc để trống cho AI tự gán; cột bảng hiện tên phân khúc, kèm "· cần xác minh" nếu nhãn đang chờ duyệt, hoặc "Chưa có (chưa được gợi ý)" nếu máy chưa có nhãn. Khối `SegmentSuggester` trong form gọi `/laptops/predict-segment`, hiển thị `ConfidenceIndicator` + nhãn đề xuất + tự điền nếu ô còn trống; icon "!" cạnh đó mở `SegmentMathModal` (bảng toán học 5 bước của Mô hình A).
 - Sau khi lưu: nếu có `labelWarning` từ server → `message.warning`; nếu đã gán được phân khúc → `message.info` báo tên phân khúc.
 
 ## 16. Quản lý giá `/admin/prices`
 - Tách khỏi form sửa laptop đầy đủ vì giá đổi thường xuyên hơn.
 - Khối "Biến động giá gần đây": tối đa 8 Tag (`GET /laptops/price-changes`), màu đỏ nếu tăng/xanh nếu giảm.
-- `Table` sửa trực tiếp theo dòng (`InputNumber` inline, lưu khi rời ô hoặc nhấn Enter): Giá mới, Giá gốc/khuyến mãi (để trống = huỷ khuyến mãi, tối thiểu = giá bán + 10.000 ₫), Đã bán. Nút "Lịch sử" mở Drawer biểu đồ `LineChart` (Recharts) + 4 số tóm tắt (hiện tại, thấp nhất, cao nhất, số lần đổi giá).
+- `Table` (cột: Mã SKU, Tên máy, Dòng máy, Hãng, Giá hiện tại, Đáng tiền, Giá gốc, Đã bán, Giá mới) sửa trực tiếp theo dòng (`InputNumber` inline, lưu khi rời ô hoặc nhấn Enter): Giá mới, Giá gốc/khuyến mãi (để trống = huỷ khuyến mãi, tối thiểu = giá bán + 10.000 ₫), Đã bán. Nút "Lịch sử" mở Drawer biểu đồ `LineChart` (Recharts) + 4 số tóm tắt (hiện tại, thấp nhất, cao nhất, số lần đổi giá).
 - Modal "Điều chỉnh hàng loạt": nhập % thay đổi + lọc theo hãng, bắt buộc bấm "Xem trước ảnh hưởng" (`dryRun=true`) trước khi nút "Áp dụng thật" được bật.
 
 ## 17. Duyệt nhãn phân khúc `/admin/review-queue`
-- Danh sách máy có nhãn AI gán nhưng độ tin cậy dưới ngưỡng cấu hình (`GET /labels/review-queue`); máy trong hàng đợi vẫn đang được gợi ý tạm bằng nhãn hiện tại.
-- Mỗi thẻ: thông tin máy, `ConfidenceIndicator` theo phân bố xác suất, `Select` đổi phân khúc (hiện `Alert warning` nếu chọn khác nhãn AI), nút **Duyệt** (`PATCH /labels/review-queue/:laptopId`) — phát sự kiện `smartlap:review-queue-changed` để badge trên Sider cập nhật ngay.
+- Danh sách máy có nhãn AI gán nhưng độ tin cậy dưới ngưỡng cấu hình (`GET /labels/review-queue`, backend trả toàn bộ máy đang chờ); máy trong hàng đợi vẫn đang được gợi ý tạm bằng nhãn hiện tại. Không còn khóa nhãn: sửa/duyệt không bị chặn.
+- Đầu trang: tiêu đề + nút **"Xuất nhãn đã duyệt (CSV)"** (`GET /labels/export`, chỉ ADMIN; STAFF bấm sẽ nhận thông báo "Chỉ quản trị viên được xuất nhãn.").
+- Khối lọc (hiện khi có máy chờ), chạy phía giao diện: ô tìm theo tên/SKU/hãng, `Select` Hãng, `Select` Phân khúc AI gán, `Select` sắp xếp (Tin cậy thấp nhất trước — mặc định; Tin cậy cao nhất trước; Chờ lâu nhất trước; Giá cao nhất trước; Tên A → Z), nút "Xóa lọc", dòng đếm "N/M máy khớp bộ lọc". Phân trang 10/20/50 máy mỗi trang (đổi bộ lọc thì về trang 1).
+- Mỗi thẻ gồm 3 cột: thông tin máy (tên, SKU · hãng · CPU · GPU, giá); `ConfidenceIndicator` theo phân bố xác suất + nút **"Chi tiết"** (gọi `POST /laptops/predict-segment` tính lại bằng mô hình đang dùng rồi mở `SegmentMathModal` 5 bước; đầu cửa sổ nêu rõ khi kết quả tính lại khác nhãn đang lưu); `Select` đổi phân khúc (hiện `Alert warning` nếu chọn khác nhãn AI) và nút **Duyệt** (`PATCH /labels/review-queue/:laptopId`) — phát sự kiện `smartlap:review-queue-changed` để badge trên Sider cập nhật ngay.
+- Rỗng: `Empty` "Không có máy nào đang chờ xác minh…"; lọc không có kết quả: `Empty` "Không có máy nào khớp bộ lọc."
 
 ## 18. ✨ Quản lý mô hình `/admin/models`
 - Form huấn luyện nhanh (ghi chú tuỳ chọn) + nút "Huấn luyện mô hình mới" (`POST /models/train`) — luôn tạo bản "Dự phòng" (`CHALLENGER`), không tự thay mô hình đang phục vụ khách.
-- `Table` phiên bản: trạng thái (Tag: Đang sử dụng xanh lá, Dự phòng xanh dương, Đã lưu trữ xám), macro-F1 (test), số mẫu, thời điểm huấn luyện, ghi chú, nút "Xem chi tiết".
-- Drawer chi tiết (không phải Tabs, các khối xếp dọc theo thứ tự):
-  1. So với baseline: bảng so sánh macro-F1 của kNN đã tối ưu, đoán ngẫu nhiên có trọng số, luật đơn giản.
-  2. Đường cong chọn k (5-fold CV): `LineChart` macro-F1 theo k, `ReferenceLine` đánh dấu k đã chọn.
-  3. **Precision/Recall/F1-score theo từng phân khúc**: `Table` (Phân khúc, Precision, Recall, F1-score, Số mẫu/support).
-  4. Ma trận nhầm lẫn (confusion matrix): `Table` dạng lưới, đường chéo in đậm.
-  Nút "Đưa vào sử dụng" (`promote`, chỉ hiện khi chưa là Champion) và "Quay lại phiên bản này" (`rollback`, chỉ hiện với phiên bản đã lưu trữ) — backend tự kiểm quy tắc an toàn khi promote.
+- `Table` phiên bản: trạng thái (Tag: **Đang sử dụng** = `CHAMPION`, **Dự phòng** = `CHALLENGER`, **Đã lưu trữ** = `ARCHIVED`), macro-F1 (test), số mẫu, thời điểm huấn luyện (`formatDateTime`), ghi chú, nút "Xem chi tiết" và nút icon **Xóa** (Popconfirm; ẩn với bản Đang sử dụng; `DELETE /models/:version`, xóa cả file mô hình trên đĩa).
+- Chi tiết là một `Modal` rộng (`min(1300px, 96vw)`, thân cuộn riêng), không phải Drawer/Tabs; các khối xếp dọc:
+  0. Tag trạng thái + nút "Đưa vào sử dụng" (`promote`, chỉ hiện khi chưa là Champion) và "Quay lại phiên bản này" (`rollback`, chỉ hiện với bản đã lưu trữ) — backend tự kiểm quy tắc an toàn khi promote.
+  0b. "Tóm tắt kết quả (macro-F1)": CV 5 phần (trung bình ± độ lệch) và điểm trên tập test, kèm cảnh báo nếu CV và test lệch hơn 5 điểm %.
+  1. Chọn k bằng CV: `LineChart` macro-F1 theo k, `ReferenceLine` đánh dấu k đã chọn, ghi chú các k cạnh bên có tương đương không; khối thu gọn "Cách tính CV" (bảng 5 lần: máy học / máy thi / macro-F1 từng lần / lệch bình phương) và "Vì sao có cả CV lẫn test?".
+  2. Chấm điểm trên tập test: ma trận nhầm lẫn kèm "Cộng hàng"/"Cộng cột", chọn một phân khúc để tô sáng hàng và cột; bảng Precision/Recall/F1 từng phân khúc có ghi phép tính (ví dụ `TP ÷ cộng cột`) và macro-F1 ở dòng tổng.
+  3. So với đường cơ sở (baseline): kNN đã tối ưu, "Luôn đoán phân khúc đông nhất" (`DummyClassifier most_frequent`), "Luật đơn giản (rule-based)"; nút "Xem cách tính" mở cửa sổ giải thích từng baseline.
 
 ## 19. Cấu hình tri thức `/admin/knowledge`
 4 tab (`Tabs`), mọi thay đổi đọc/ghi qua `KnowledgeConfig` (key-value), có hiệu lực ngay không cần khởi động lại backend:
@@ -161,4 +165,4 @@ Bố cục ≥ 992 px (lg): cột trái danh sách thẻ, cột phải panel dí
 ## 21. Người dùng & nhật ký `/admin/users`
 1 màn, `Tabs` 2 tab (không phải 2 route riêng):
 - **"Tài khoản nội bộ"**: `Table` tài khoản STAFF/ADMIN (khách hàng tự đăng ký ở `/login`, không quản lý ở đây) — đổi vai trò và bật/tắt hoạt động ngay trên dòng (khoá sửa với chính tài khoản đang đăng nhập), Modal "Thêm tài khoản nội bộ".
-- **"Nhật ký hệ thống"**: `Table` `AuditLog` (Lúc, Người thực hiện, Hành động — nhãn tiếng Việt cho các hành động sửa cấu hình tri thức/ghim-cấm máy/promote-rollback mô hình/tạo-sửa tài khoản, Đối tượng, Chi tiết rút gọn).
+- **"Nhật ký hệ thống"**: `Table` `AuditLog` (Lúc, Người thực hiện, Hành động — nhãn tiếng Việt cho các hành động sửa cấu hình tri thức/ghim-cấm máy/promote-rollback-xóa phiên bản mô hình/tạo-sửa tài khoản, Đối tượng, Chi tiết rút gọn).

@@ -31,7 +31,8 @@ Người dùng khai báo nhu cầu (mục đích sử dụng, ngân sách, mức
 | 16 | `16_CACH_GIANG_BAI.md` | Quy trình giảng bài & hỏi đáp cho người mới (từng bước nhỏ, dọn comment trước khi mở file, mẫu câu "A gọi B", nhãn cấu trúc/dữ liệu) + tiến độ bài học | Học, ôn bảo vệ |
 | 17 | `17_LENH_XEM_TRUNG_BINH_DO_LECH_CHUAN.md` | Lệnh `inspect_model` xem trung bình/độ lệch chuẩn (z-score), k, số máy ghi nhớ trong `model.joblib`; cách đọc, tự kiểm tra bằng Excel, lỗi thường gặp | Học, tra cứu, slide |
 | 18 | `18_BAN_DO_TIM_FILE.md` | Công thức 4 câu hỏi để đoán ra file/thư mục cần mở (giao diện / nghiệp vụ / AI; nguyên liệu / công thức / nhà máy / thành phẩm), ví dụ đối chiếu với source | Học, tra cứu, slide cấu trúc dự án |
-| 19 | `19_BAI_TRINH_BAY_MO_HINH_A.md` | Bài trình bày đầy đủ Mô hình A (TV1): luồng, trích code có số dòng, số liệu thật, ablation chạy lại, kịch bản demo giao diện, 8 câu hội đồng, danh sách tự kiểm tra | Luyện nói, bảo vệ |
+| 19 | `19_BAI_TRINH_BAY_MO_HINH_A.md` | Bài trình bày đầy đủ Mô hình A (TV1): luồng, trích code có số dòng, số liệu thật, ablation chạy lại, kịch bản demo giao diện, 14 câu hội đồng, danh sách tự kiểm tra; Phần 2 đi sâu từng dòng code/phép tính (D0–D13, gồm cửa sổ "Chi tiết" 5 bước toán học) | Luyện nói, bảo vệ |
+| 20 | `20_MO_HINH_A_BAN_CHAT.md` | Mô hình A đi sâu vào bản chất, từ tổng quan đến chi tiết: kNN "học" bằng cách không học gì, tiền xử lý, metric, weights, chọn k, CV, điểm yếu lớp CREATOR, k tối ưu khi dữ liệu tăng, bảng khái niệm dễ nhầm | Học sâu, bảo vệ |
 
 `CLAUDE.md` giữ nguyên tên không đánh số vì Claude Code chỉ tự nạp file có đúng tên này.
 
@@ -39,9 +40,9 @@ Người dùng khai báo nhu cầu (mục đích sử dụng, ngân sách, mức
 
 | Tầng | Công nghệ |
 |------|-----------|
-| Backend | Node.js, Express 4, TypeScript, Prisma 5, SQL Server, zod, JWT, bcryptjs, vitest |
+| Backend | Node.js, Express 4, TypeScript, Prisma 5, SQL Server, zod, JWT, bcryptjs, node-cron (quét cảnh báo, đồng bộ catalog), vitest |
 | Dịch vụ ML | Python, FastAPI, scikit-learn, pandas, numpy, imbalanced-learn, joblib, pytest |
-| Frontend | React 19, Vite, TypeScript, Ant Design 6, Recharts, react-router-dom 7, axios |
+| Frontend | React 19, Vite, TypeScript, Ant Design 6, Recharts, react-router-dom 7, axios, xlsx (xuất/nhập Excel ở màn quản trị) |
 | Font | Be Vietnam Pro (hỗ trợ tiếng Việt tốt) |
 
 ## 4. Cấu trúc thư mục
@@ -54,10 +55,13 @@ smartlap/
 ├── data/
 │   ├── raw/                 # catalog_vn_raw.xlsx
 │   ├── processed/           # catalog_vn.csv, cpu_benchmark.csv, gpu_benchmark.csv
-│   └── personas/            # personas.json (bộ kiểm thử khuyến nghị)
+│   ├── personas/            # personas.json (bộ kiểm thử khuyến nghị)
+│   ├── need_phrases.json    # 132 câu nhu cầu viết tay cho Mô hình C
+│   └── generate_catalog.py, generate_personas.py   # sinh lại dữ liệu
 ├── screenshots/             # ảnh chức năng cho báo cáo
 ├── crud_test_screenshots/   # ảnh bằng chứng kiểm thử trên browser (CRUD, từng giai đoạn; chụp lại 21/10/2026 theo giao diện mới)
 ├── scripts/                 # chụp ảnh, tải ảnh sản phẩm, test CRUD tự động
+├── start-smartlap.* / stop-smartlap.*   # khởi động / tắt cả 3 dịch vụ (log ở logs/)
 └── docs/                    # bộ .md này
 ```
 
@@ -72,8 +76,8 @@ Quản trị: link "Quản trị viên / Nhân viên" góc phải (`/admin/login
 
 | Vai trò | Email | Mật khẩu | Dùng để |
 |---------|-------|----------|---------|
-| Quản trị viên (ADMIN) | `admin@smartlap.vn` | `Demo@123` | Vào `/admin`: quản lý laptop, giá, benchmark, hãng máy, dashboard, người dùng |
-| Nhân viên tư vấn (STAFF) | `staff@smartlap.vn` | `Demo@123` | Tư vấn, sửa laptop/giá, không có toàn quyền admin (không xem được Dashboard) |
+| Quản trị viên (ADMIN) | `admin@smartlap.vn` | `Demo@123` | Vào `/admin`: toàn quyền — laptop, giá (kể cả điều chỉnh hàng loạt), benchmark, hãng máy, duyệt nhãn, Dashboard, quản lý mô hình, cấu hình tri thức, phân tích phản hồi, người dùng & nhật ký |
+| Nhân viên tư vấn (STAFF) | `staff@smartlap.vn` | `Demo@123` | Tư vấn, nhập/sửa laptop, sửa giá từng máy, duyệt nhãn; menu chỉ có nhóm "Dữ liệu" (không có Dashboard, Quản lý mô hình, Cấu hình tri thức, Phân tích phản hồi, Người dùng) và API sửa hãng máy/benchmark, giá hàng loạt chỉ dành cho ADMIN |
 | Khách hàng (CUSTOMER) | `khach@smartlap.vn` | `Demo@123` | Luồng người dùng cuối (Wizard → Kết quả → So sánh) |
 
 Mật khẩu chung chỉ vì đây là dữ liệu demo cho đồ án. Đổi mật khẩu thì sửa cả `seed.ts` lẫn bảng này.
@@ -89,6 +93,9 @@ này (hoặc xoá dòng đó) trước khi triển khai thật.
 cd ml-service && pip install -r requirements.txt
 python -m app.data.data_check && python -m app.lifecycle.train && python -m app.lifecycle.evaluate && pytest
 uvicorn app.main:app --reload --port 8001
+# Huấn luyện KHÔNG tự đổi mô hình đang dùng (file artifacts/LATEST chỉ được ghi ở lần train đầu tiên, khi chưa
+# có LATEST). Bản mới ở trạng thái "Dự phòng"; muốn dùng thì vào /admin/models bấm "Đưa vào sử dụng".
+# Repo đã kèm sẵn bản đang dùng clf-2026.09.27-160831 nên clone về chạy được ngay không cần train.
 
 # Backend (terminal khác) — cấu hình kết nối theo backend/.env.example (DATABASE_URL, JWT_SECRET,
 # ML_SERVICE_URL, ML_INTERNAL_KEY, PORT)
@@ -96,11 +103,14 @@ cd backend && npm install && npx prisma migrate dev && npm run seed && npm run s
 npm run dev
 
 # Frontend (terminal khác) — copy biến trong frontend/.env (VITE_API_URL, VITE_DEMO) nếu cần chỉnh
-cd frontend && npm install && npm run dev
+cd frontend && npm install && npm run dev -- --port 5180   # shortcut dùng cổng 5180; chạy `npm run dev` trần thì Vite lấy 5173
 ```
 
 Sinh lại dữ liệu (chỉ khi cần): `python data/generate_catalog.py && python data/generate_personas.py`,
-rồi `npm run seed -- --reset` ở backend. Chụp lại ảnh giao diện: `python scripts/capture_screenshots.py`.
-Kiểm thử: `npm run test` (backend, vitest), `pytest` (ml-service), `npm run lint` (frontend, oxlint +
-kiểm tra không hardcode màu).
+rồi `npm run seed -- --reset` ở backend. Dữ liệu mẫu cho các màn quản trị (chạy trong `backend/`):
+`npx tsx scripts/seedReviewQueue.ts` (hàng đợi Duyệt nhãn từ dự đoán thật của mô hình, thêm `--dry` để chỉ xem),
+`npx tsx scripts/seedAlerts.ts` (cảnh báo Dashboard), `npx tsx scripts/seedKnowledgePins.ts` (ghim/cấm máy).
+Chụp lại ảnh giao diện: `python scripts/capture_screenshots.py` (và các `capture_phase*.py`).
+Kiểm thử: `npm run test` (backend, vitest, hiện mới có test cho xuất CSV nhãn), `pytest` (ml-service, 45 test),
+`npm run lint` (frontend, oxlint + kiểm tra không hardcode màu).
 

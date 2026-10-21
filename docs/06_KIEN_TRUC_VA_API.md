@@ -26,18 +26,19 @@ Backend giao tiếp ML service qua `mlClient` (HTTP nội bộ). Khi gọi ML l�
 backend/src/
 ├── app.ts               # createApp(): khai báo middleware + mount toàn bộ router (tách khỏi server.ts để test)
 ├── server.ts             # điểm khởi động thật: listen PORT, cron đồng bộ catalog + quét cảnh báo
-├── lib/                   # prisma.ts, json.ts (toJson/fromJson), mlClient.ts, logger.ts
+├── config/                # env.ts — đọc .env một lần (PORT, JWT_SECRET, ML_SERVICE_URL, ML_INTERNAL_KEY)
+├── lib/                   # prisma.ts, json.ts (toJson/fromJson), mlClient.ts, logger.ts, audit.ts (writeAudit)
 ├── constants/             # enums.ts (xem docs/05 mục 1)
 ├── middlewares/           # requireAuth, requireRole, optionalAuth, requestId, errorHandler, notFoundHandler
 └── modules/
-    ├── auth/               # auth.routes.ts — đăng nhập, đăng ký, /me
+    ├── auth/               # auth.routes.ts, auth.service.ts — đăng nhập, đăng ký, /me
     ├── users/               # users.routes.ts (users + audit-logs), favorites.routes.ts (favorites + sessions)
     ├── brands/              # brands.routes.ts
     ├── benchmarks/          # benchmarks.routes.ts (CPU/GPU benchmark)
     ├── laptops/             # laptops.routes.ts, segment.service.ts, laptops.service.ts, price.service.ts...
     ├── recommendations/     # recommendations.routes.ts, recommend.service.ts, fallback.service.ts
     ├── feedback/             # events.routes.ts (ghi InteractionEvent)
-    ├── labels/               # labels.routes.ts (hàng đợi xác minh nhãn)
+    ├── labels/               # labels.routes.ts (hàng đợi xác minh nhãn + xuất CSV), labelExport.ts (dựng CSV)
     ├── models/               # models.routes.ts (train/promote/rollback ModelVersion)
     ├── knowledge/            # knowledge.routes.ts (KnowledgeConfig, LaptopPin)
     ├── dashboard/            # dashboard.routes.ts (KPI, alerts) + feedback.routes con (summary, need-texts)
@@ -52,12 +53,15 @@ ml-service/app/                 # chia 3 nhóm theo vai trò; phụ thuộc ch�
 ├── models/                     # NHÓM 2: 3 mô hình
 │   ├── classifier.py           #   Mô hình A (phân loại phân khúc)
 │   ├── segment_inference.py    #   Mô hình A dùng ở Wizard: suy phân khúc từ hoạt động
+│   ├── segment_explain.py      #   dựng số liệu toán học (z-score, khoảng cách, phiếu) cho nút "!"/"Chi tiết"
 │   ├── retriever.py            #   Mô hình B (kNN xếp hạng theo vector lý tưởng)
 │   ├── explain.py              #   giải thích từng gợi ý của Mô hình B
 │   └── text_classifier.py      #   Mô hình C (đọc câu nhu cầu tự do - NeedTextModel)
 └── lifecycle/                  # NHÓM 3: huấn luyện, lưu, đánh giá
     ├── train.py                #   huấn luyện, lưu artifact theo version
     ├── evaluate.py, ablation.py#   đo chất lượng, thí nghiệm bật/tắt đặc trưng
+    ├── inspect_model.py        #   xem trung bình/độ lệch chuẩn... của mô hình đang lưu (docs/17)
+    ├── split_ratio.py          #   đo vì sao chia 80/20 (số liệu cho docs/19)
     ├── retrain_from_feedback.py#   học thêm Mô hình C từ câu nhu cầu thật được 👍 (docs/09)
     └── registry.py             #   nạp / kích hoạt / rollback phiên bản model trên đĩa
 
@@ -142,9 +146,9 @@ Tất cả route mount dưới tiền tố `/api` (khai báo trong `app.ts`), c�
 | GET | `/` | ADMIN | Danh sách `ModelVersion`, sắp xếp `trainedAt` giảm dần |
 | GET | `/:version` | ADMIN | Chi tiết 1 phiên bản |
 | POST | `/train` | ADMIN | Gọi ML `/train` (đồng bộ, timeout 60s), lưu `ModelVersion` mới với `status = CHALLENGER` |
-| POST | `/:version/promote` | ADMIN | Kiểm tra quy tắc an toàn rồi kích hoạt challenger thành CHAMPION (xem `docs/09`) |
+| POST | `/:version/promote` | ADMIN | Kiểm tra quy tắc an toàn (macro-F1 không thấp hơn champion quá 0.02; F1 từng lớp ≥ 0.5; vi phạm trả 422 `PROMOTE_REJECTED`) rồi kích hoạt challenger thành CHAMPION, bản CHAMPION cũ thành `ARCHIVED` (xem `docs/09`) |
 | POST | `/:version/rollback` | ADMIN | Kích hoạt lại một phiên bản cũ làm CHAMPION ngay, không kiểm tra chỉ số |
-| DELETE | `/:version` | ADMIN | Xóa một phiên bản dư (Dự phòng / đã lưu trữ): xóa thư mục artifacts bên ML rồi xóa dòng DB, ghi nhật ký `DELETE_MODEL`. Từ chối nếu là CHAMPION (409) |
+| DELETE | `/:version` | ADMIN | Xóa một phiên bản dư (Dự phòng / đã lưu trữ): xóa thư mục artifacts bên ML rồi xóa dòng DB, ghi nhật ký `DELETE_MODEL`. Từ chối nếu là CHAMPION (409 `CANNOT_DELETE_CHAMPION`) hoặc ML báo đang dùng (409 `MODEL_IN_USE`); 404 nếu không có trong DB |
 
 ### 3.10 `dashboard` + `feedback` (tổng hợp) — `/api/dashboard`, `/api/feedback`
 | Method | Path | Quyền | Mô tả |
@@ -162,7 +166,7 @@ Tất cả route mount dưới tiền tố `/api` (khai báo trong `app.ts`), c�
 | GET | `/api/users` | ADMIN | Danh sách tài khoản STAFF/ADMIN |
 | POST | `/api/users` | ADMIN | Tạo tài khoản STAFF/ADMIN |
 | PATCH | `/api/users/:id` | ADMIN | Sửa user; chặn tự khóa/tự hạ quyền chính mình |
-| GET | `/api/audit-logs` | ADMIN | Nhật ký audit, tối đa 200 dòng |
+| GET | `/api/audit-logs` | ADMIN | Nhật ký audit, mặc định 100 dòng, tham số `limit` tối đa 200 |
 | GET/POST | `/api/me/favorites` | đăng nhập | Xem / thêm yêu thích (thêm là upsert, gọi lại không lỗi) |
 | DELETE | `/api/me/favorites/:laptopId` | đăng nhập | Bỏ yêu thích |
 | GET | `/api/me/sessions` | đăng nhập | Lịch sử tư vấn của user (`RecommendationSession`), tối đa 20 |
@@ -173,17 +177,17 @@ Tất cả route mount dưới tiền tố `/api` (khai báo trong `app.ts`), c�
 |---|---|---|
 | GET | `/health` | Trạng thái sống, phiên bản model đang dùng, kích thước catalog, thời điểm dựng chỉ mục — `{status, clfVersion, catalogSize, indexBuiltAt}` |
 | POST | `/catalog/sync` | Backend đẩy toàn bộ catalog laptop, **thay thế hoàn toàn** dữ liệu cũ trong RAM và fit lại scaler/chỉ mục |
-| POST | `/predict-segment` | Mô hình A: dự đoán phân khúc cho một hoặc nhiều cấu hình, kèm xác suất từng lớp và neighbor gần nhất |
+| POST | `/predict-segment` | Mô hình A: dự đoán phân khúc cho một hoặc nhiều cấu hình, kèm xác suất từng lớp, neighbor gần nhất và `explain` (số liệu toán học cho giao diện) |
 | POST | `/parse-need` | Mô hình C: đọc câu nhu cầu tự do, trả hồ sơ nhu cầu (`NeedTextModel.parse_need`) |
 | POST | `/infer-segment` | Suy phân khúc từ danh sách hoạt động đã chọn |
 | POST | `/recommend` | Mô hình B: xếp hạng top-N `candidateIds` theo hồ sơ nhu cầu, trả `ideal`, `weights`, danh sách item kèm giải thích |
 | POST | `/similar` | Item-item: k laptop gần nhất với 1 laptop cho trước (khoảng cách Euclid hai phía) |
-| POST | `/train` | Huấn luyện lại Mô hình A + Mô hình C, lưu artifact mới và **kích hoạt ngay** |
+| POST | `/train` | Huấn luyện lại Mô hình A (GridSearchCV, đánh giá) và Mô hình C, lưu artifact mới; **không** đổi mô hình đang chạy (chỉ kích hoạt qua `/models/{version}/activate`) |
 | POST | `/models/{version}/activate` | Nạp một phiên bản artifact làm bản đang chạy và ghi file `LATEST` (dùng cho cả promote và rollback); huấn luyện `/train` chỉ lưu bản mới, không đổi bản đang chạy |
 | DELETE | `/models/{version}` | Xóa thư mục một phiên bản; 409 nếu là bản đang chạy hoặc ghi ở `LATEST`; 400 nếu tên không hợp lệ |
 | GET | `/models/{version}` | Metadata chi tiết của 1 phiên bản (tham số, macro-F1, confusion matrix...) |
 
-Khi khởi động, ML service tự nạp phiên bản phân loại mới nhất đã lưu trên đĩa (không train lại) và huấn luyện ngay Mô hình C (nhẹ, vài trăm câu mẫu) — toàn bộ trạng thái giữ trong RAM.
+Khi khởi động, ML service tự nạp phiên bản phân loại mới nhất đã lưu trên đĩa (không train lại) và huấn luyện ngay Mô hình C (nhẹ, 132 câu mẫu) — toàn bộ trạng thái giữ trong RAM.
 
 ## 5. Tác vụ định kỳ (`node-cron`, khai báo trong `server.ts`)
 
@@ -192,10 +196,10 @@ Khi khởi động, ML service tự nạp phiên bản phân loại mới nhất
 | `snapshotSync` | 02:00 hằng ngày, cộng chạy ngay lúc khởi động server (có retry) | Đẩy catalog hiện hành sang ML `/catalog/sync`; cũng được gọi trực tiếp sau mỗi lần tạo/sửa/xóa/đổi giá laptop |
 | `alertScan` | mỗi giờ (`0 * * * *`), cộng chạy ngay lúc khởi động server | Quét 6 luật cảnh báo, ghi `AlertLog` (xem `docs/09`) |
 
-Nếu đồng bộ catalog lúc khởi động thất bại, backend thử lại tối đa 5 lần cách nhau 3 giây rồi bỏ qua, chờ lần đồng bộ định kỳ tiếp theo (02:00) hoặc lần CRUD kế tiếp.
+Nếu đồng bộ catalog lúc khởi động thất bại (ML service khởi động chậm, có lúc ~110 giây), backend thử lại tối đa 60 lần cách nhau 5 giây (~5 phút) rồi bỏ qua, chờ lần đồng bộ định kỳ tiếp theo (02:00) hoặc lần CRUD kế tiếp.
 
 ## 6. Bảo mật
 
 - Xác thực bằng JWT, kiểm tra qua middleware `requireAuth`; phân quyền theo vai trò qua `requireRole(...roles)`; một số route dùng `optionalAuth` (hoạt động khác nhau tùy có/không có token, ví dụ để gắn `userId` vào `InteractionEvent` nếu khách đã đăng nhập).
 - Mật khẩu người dùng lưu dạng băm (`passwordHash`), không lưu plaintext.
-- Backend gọi ML service qua `mlClient` — không mở public, chỉ backend gọi tới trong mạng nội bộ.
+- Backend gọi ML service qua `mlClient` (timeout 3 giây, riêng `/train` 60 giây; kèm header `X-Internal-Key` lấy từ `ML_INTERNAL_KEY`) — không mở public, chỉ backend gọi tới trong mạng nội bộ. Khi ML trả 409 "chưa đồng bộ catalog", `mlClient` tự gọi `snapshotSync()` rồi gửi lại request đúng 1 lần.

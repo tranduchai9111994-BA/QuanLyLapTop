@@ -80,7 +80,7 @@ search = GridSearchCV(
 ### 3.3 Tách dữ liệu — `app/lifecycle/train.py`
 
 - `train_test_split(test_size=0.2, stratify=y, random_state=42)` trên toàn bộ catalog đã làm giàu đặc trưng.
-- `GridSearchCV` chỉ chạy trên 80% train (5-fold CV nội bộ). 20% test chỉ được chạm **một lần** để tính `test_metrics` cuối cùng.
+- `GridSearchCV` chỉ chạy trên 80% train (5-fold CV nội bộ; với catalog hiện tại 1000 máy: 800 học, mỗi fold CV học 640 và kiểm 160). 20% test (200 máy) chỉ được chạm **một lần** để tính `test_metrics` cuối cùng.
 - Mỗi phiên bản được chấm trên 200 máy giữ riêng (seed 42) của chính lần huấn luyện đó.
 
 ### 3.4 Vì sao macro-F1
@@ -95,7 +95,7 @@ Không huấn luyện mô hình mới. `ACTIVITY_TARGETS` ánh xạ từng hoạ
 
 Khác biệt quan trọng nhất so với kNN "sách giáo khoa": Euclidean chuẩn phạt hai chiều như nhau (máy mạnh hơn nhu cầu bị coi "xa" y hệt máy yếu hơn nhu cầu). Theo góp ý cần **không phạt máy mạnh hơn/rẻ hơn/nhẹ hơn mức cần**, đồ án tự thiết kế khoảng cách một phía và đưa thẳng vào tham số `metric` của `NearestNeighbors` (không xếp hạng lại ở ngoài).
 
-### 4.1 Bước 1 — Dựng vector nhu cầu lý tưởng q — `build_ideal_vector()` ([ml-service/app/models/retriever.py:88](../ml-service/app/models/retriever.py))
+### 4.1 Bước 1 — Dựng vector nhu cầu lý tưởng q — `build_ideal_vector()` ([ml-service/app/models/retriever.py:77](../ml-service/app/models/retriever.py))
 
 Với mỗi mức ưu tiên p ∈ {1..5}, tra `PERCENTILE_BY_PRIORITY = {1: 25, 2: 40, 3: 55, 4: 75, 5: 90}` để lấy phân vị trong tập ứng viên `candidates` (đã qua lọc cứng ở backend):
 
@@ -116,14 +116,14 @@ Ràng buộc bắt buộc đẩy q lên nếu có: `q["ram_gb"] = max(q["ram_gb"
 
 **Vì sao đặt `price_vnd`/`value_index` ở biên thay vì trung vị:** với khoảng cách một phía, máy rẻ hơn q không hề bị phạt — nếu q đặt giữa khoảng ngân sách thì mọi máy rẻ hơn đều có phạt = 0, mất khả năng phân biệt, khiến người ưu tiên tiết kiệm vẫn bị gợi ý máy đắt. Do đó q của các đặc trưng một phía phải nằm ở **biên mong muốn**.
 
-### 4.2 Bước 2 — Trọng số đặc trưng — `build_weights()` ([retriever.py:150](../ml-service/app/models/retriever.py))
+### 4.2 Bước 2 — Trọng số đặc trưng — `build_weights()` ([retriever.py:124](../ml-service/app/models/retriever.py))
 
 ```
 w_nhóm(thô) = mức_ưu_tiên(1..5) × base_nhóm(phân_khúc)
 w_đặc_trưng = w_nhóm(thô) / số đặc trưng trong nhóm
 ```
 
-`BASE_WEIGHT_BY_SEGMENT` — trọng số nền theo phân khúc, chỉnh được qua Cấu hình tri thức (FR-13, `base_weights_override`):
+`BASE_WEIGHT_BY_SEGMENT` — trọng số nền theo phân khúc, chỉnh được qua Cấu hình tri thức (FR-13, khóa `default_weights` ở backend, truyền xuống ML thành `base_weights_override`):
 
 | Phân khúc | performance | mobility | display | price | brand |
 |---|---|---|---|---|---|
@@ -134,7 +134,7 @@ w_đặc_trưng = w_nhóm(thô) / số đặc trưng trong nhóm
 
 Nhóm `brand` nhân thêm `brand_weight` (chỉ tăng khi câu nhu cầu tự do có từ khoá "bền"/"uy tín", xem `text_classifier.PRIORITY_HINTS`), không có thanh trượt riêng cho người dùng. Nhóm `popularity` (`discount_percent`, `sales_score`) dùng trọng số **cố định** `POPULARITY_WEIGHT = 0.12`, không phụ thuộc mức ưu tiên. `screen_inch` cố định `0,05`; `gpu_dedicated` cố định `0,06`. Toàn bộ trọng số cuối cùng được chia cho tổng để Σw = 1.
 
-### 4.3 Bước 3 — Khoảng cách một phía và kNN thật — `one_sided_distance()` + `make_one_sided_metric()` ([retriever.py:201–241](../ml-service/app/models/retriever.py))
+### 4.3 Bước 3 — Khoảng cách một phía và kNN thật — `one_sided_distance()` + `make_one_sided_metric()` ([retriever.py:163–198]; kNN thật nằm trong `recommend()` dòng 206–244(../ml-service/app/models/retriever.py))
 
 ```python
 # Hướng "tốt" của từng đặc trưng (FEATURE_DIRECTION):
@@ -164,7 +164,7 @@ nn.fit(Xs); dist, idx = nn.kneighbors(qs)
 
 `algorithm="brute"` bắt buộc vì metric tuỳ biến không tương thích với cấu trúc chỉ mục KD-Tree/Ball-Tree; với quy mô ~1000 máy, brute-force vẫn đủ nhanh.
 
-### 4.4 Bước 4 — Lọc mềm theo phân khúc ([retriever.py:271–277](../ml-service/app/models/retriever.py))
+### 4.4 Bước 4 — Lọc mềm theo phân khúc ([retriever.py:224–229](../ml-service/app/models/retriever.py))
 
 Thay vì loại cứng các máy khác phân khúc mong muốn, độ khớp phân khúc được thêm làm **một đặc trưng nữa** trong metric: nối thêm cột `seg_match ∈ {0,1}` vào `Xs`/`qs`, trọng số cố định `SEGMENT_SOFT_WEIGHT = 0.18`, hướng `+1` (khớp phân khúc càng cao càng tốt, nhưng không khớp chỉ bị phạt nhẹ chứ không loại). Nhờ vậy một máy tốt vượt trội ở các mặt khác vẫn có cơ hội lọt top-N dù khác phân khúc mong muốn.
 
@@ -172,7 +172,7 @@ Thay vì loại cứng các máy khác phân khúc mong muốn, độ khớp ph�
 
 Lọc cứng (ngân sách, RAM tối thiểu, máy bị cấm) xảy ra ở **backend**, trước khi gọi `/recommend` — Mô hình B chỉ xếp hạng trong tập `candidateIds` đã được backend thu hẹp sẵn, không tự lọc lại từ đầu.
 
-### 4.6 Máy tương tự (item-item) — `similar_items()` ([retriever.py:303](../ml-service/app/models/retriever.py))
+### 4.6 Máy tương tự (item-item) — `similar_items()` ([retriever.py:256](../ml-service/app/models/retriever.py))
 
 Dùng lại `MODEL_B_FEATURES` và `scaler` của Mô hình B nhưng Euclidean **hai phía** thông thường (ở đây cần tìm máy *giống nhau*, mạnh hơn hay yếu hơn đều tính là khác biệt): điểm truy vấn là chính vector của máy đang xem, `k+1` láng giềng rồi bỏ phần tử đầu (chính nó, khoảng cách 0).
 
@@ -180,7 +180,7 @@ Dùng lại `MODEL_B_FEATURES` và `scaler` của Mô hình B nhưng Euclidean *
 
 ### 5.1 Chọn k (Mô hình A)
 - k nhỏ (1–3): nhạy nhiễu, dễ overfit. k lớn: làm mờ ranh giới, thiên về lớp đông.
-- `k_curve()` ([ml-service/app/models/classifier.py:113](../ml-service/app/models/classifier.py)) tính macro-F1 trung bình (5-fold CV) cho từng k lẻ từ 1 đến 31, giữ nguyên `weights`/`metric` tốt nhất — sinh biểu đồ `k_curve.png` trong artifact mỗi lần `python -m app.lifecycle.train`.
+- `k_curve()` ([ml-service/app/models/classifier.py:77](../ml-service/app/models/classifier.py)) tính macro-F1 trung bình (5-fold CV, trên 800 máy phần học) cho từng k lẻ từ 1 đến 31, giữ nguyên `weights`/`metric` tốt nhất — sinh biểu đồ `k_curve.png` trong artifact mỗi lần `python -m app.lifecycle.train`.
 - k thật sự được chọn là kết quả `GridSearchCV` (dò đồng thời k, weights, metric), không chọn tay từ đường cong.
 
 ### 5.2 Số chiều đặc trưng
@@ -212,7 +212,7 @@ Baseline dùng để so sánh, cả hai định nghĩa trong `app/models/classif
 
 ### 6.2 Mô hình B — `python -m app.lifecycle.evaluate`
 
-`app/lifecycle/evaluate.py::evaluate_model_a()` và các hàm liên quan đo:
+`app/lifecycle/evaluate.py::evaluate_model_b()` và `evaluate_search_effort()` đo (cùng file còn có `evaluate_model_a()` — macro-F1 và ma trận nhầm lẫn bằng 5-fold CV trên toàn 1000 máy, với tham số cố định k=15/distance/euclidean chứ không phải bộ đang dùng — và `evaluate_model_c()`; tất cả ghi vào `artifacts/evaluation.json`):
 
 | Chỉ số | Cách đo |
 |---|---|
@@ -223,7 +223,9 @@ Baseline dùng để so sánh, cả hai định nghĩa trong `app/models/classif
 
 ### 6.3 Thí nghiệm cắt bỏ (ablation) — `python -m app.lifecycle.ablation`
 
-`run_ablation()` so trên cùng cross-validation: baseline đầy đủ, bỏ `StandardScaler`, bỏ `refresh_hz`, bỏ `srgb_100`, đổi Manhattan thay Euclidean. Kết quả ghi vào `artifacts/<version>/experiments.json`, dùng minh chứng cho `03_DU_LIEU_VA_TIEN_XU_LY.md` §5.1 (vì sao phải chuẩn hoá) bằng số liệu thay vì chỉ lý thuyết.
+`run_ablation()` so trên cùng cross-validation: baseline đầy đủ, bỏ `StandardScaler`, bỏ `refresh_hz`, bỏ `srgb_100`, đổi Manhattan thay Euclidean. Kết quả (cùng với `run_imbalance_configs()` ở mục 5.3) ghi vào `artifacts/<version>/experiments.json` của bản trong `LATEST`, dùng minh chứng cho `03_DU_LIEU_VA_TIEN_XU_LY.md` §5.1 (vì sao phải chuẩn hoá) bằng số liệu thay vì chỉ lý thuyết.
+
+Ngoài ra `python -m app.lifecycle.split_ratio` (chỉ đọc, không ghi artifact) chia lại 40 lần ngẫu nhiên cho mỗi tỷ lệ phần thi 10/20/30/40% với tham số cố định k=7/uniform/euclidean, để cho thấy đổi tỷ lệ chia làm đổi độ dao động của điểm chấm chứ không làm đổi mạnh điểm trung bình (giải thích ở `docs/19_BAI_TRINH_BAY_MO_HINH_A.md`).
 
 ## 7. Mô hình C — kNN phân loại câu nhu cầu tự do
 
@@ -244,7 +246,7 @@ Phần trích số cụ thể (ngân sách, ràng buộc RAM/cân nặng) trong 
 ## 8. Giải thích (Explanation Facility)
 
 ### 8.1 Mô hình A
-Trả về `distribution` (xác suất từng nhãn) và `neighbors` (k láng giềng thật kèm nhãn, khoảng cách) trong response `/predict-segment` — ví dụ hiển thị "5/7 máy gần nhất là Gaming → dự đoán Gaming (71%)".
+Trả về `distribution` (xác suất từng nhãn) và `neighbors` (k láng giềng thật kèm nhãn, khoảng cách) trong response `/predict-segment` — ví dụ hiển thị "5/7 máy gần nhất là Gaming → dự đoán Gaming (71%)". Từ 11/10/2026 response còn có `explain` (do `app/models/segment_explain.py::build_explain()` dựng): `scaling_info()` (trung bình/độ lệch chuẩn đã học của từng đặc trưng), hiệu z-score từng cột với từng láng giềng, khoảng cách và số phiếu, kèm tên láng giềng nếu `training_names()` dựng lại được (chia 80/20 seed 42 và đối chiếu khớp `knn._fit_X`, `knn._y`) — giao diện hiển thị ở nút "!" và cửa sổ Chi tiết (`SegmentMathModal.tsx`).
 
 ### 8.2 Mô hình B — `build_explanation()` ([ml-service/app/models/explain.py](../ml-service/app/models/explain.py))
 Không phải văn bản do AI sinh: so từng đặc trưng của máy với vector lý tưởng `q`, trả về **mã** (`perf_above`, `gpu_dedicated`, `weight_over`, `price_under`, `ram_low`, `display_good`, …) kèm tham số và `tone: positive|warning`. Frontend (`frontend/src/utils/explainText.ts`) dịch mã đó thành câu tiếng Việt — tách riêng để dễ kiểm thử (so mã, không so chuỗi) và dễ đổi cách diễn đạt sau này.
@@ -264,7 +266,7 @@ ml-service/artifacts/
     └── experiments.json           # chỉ có nếu đã chạy python -m app.lifecycle.ablation cho version này
 ```
 
-`metadata.json`: `version`, `type`, `trained_at`, `dataset_hash` (SHA-256 của `catalog_vn.csv`), `n_samples`, `class_counts`, `best_params`, `cv_f1_macro_mean/std`, `test_metrics` (macro-F1, classification report, confusion matrix, labels), `baseline` (dummy/rule macro-F1), `k_curve`, `feature_list`, `sklearn_version`, `text_model` (metadata Mô hình C). `app/lifecycle/registry.py` (`registry.activate_latest()`, `registry.activate(version)`) quản lý việc nạp/kích hoạt/rollback giữa các version, gọi từ `main.py` lúc khởi động và ở endpoint `/models/{version}/activate`.
+`metadata.json`: `version`, `type`, `trained_at`, `dataset_hash` (SHA-256 của `catalog_vn.csv`), `n_samples`, `class_counts`, `best_params`, `cv_f1_macro_mean/std`, `cv_fold_scores` (macro-F1 từng fold trong 5 fold; chỉ có ở bản huấn luyện từ 13/10/2026, bản đang dùng `clf-2026.09.27-160831` chưa có), `test_metrics` (macro-F1, classification report, confusion matrix, labels), `baseline` (dummy/rule macro-F1, và `rule_confusion_matrix` ở các bản mới), `k_curve`, `feature_list`, `sklearn_version`, `text_model` (metadata Mô hình C). `app/lifecycle/registry.py` (`registry.activate_latest()`, `registry.activate(version)`) quản lý việc nạp/kích hoạt/rollback giữa các version, gọi từ `main.py` lúc khởi động và ở endpoint `/models/{version}/activate`.
 
 ## 10. Endpoint FastAPI (`ml-service/app/main.py`)
 
@@ -278,12 +280,13 @@ ml-service/artifacts/
 | POST | `/recommend` | B | 5 bước ở mục 4: `build_ideal_vector` → `build_weights` → `recommend` (kNN một phía) → `match_pct` → `build_explanation` |
 | POST | `/similar` | B | "Máy tương tự" (item-item, Euclidean hai phía) |
 | POST | `/train` | A + C | Chạy lại `train.main()` từ xa, kích hoạt artifact mới ngay |
-| POST | `/models/{version}/activate` | — | Rollback / kích hoạt một phiên bản artifact cụ thể |
+| POST | `/models/{version}/activate` | — | Rollback / kích hoạt một phiên bản artifact cụ thể (ghi cả `LATEST`) |
+| DELETE | `/models/{version}` | — | Xóa thư mục một phiên bản dư; từ chối (409) bản đang dùng hoặc đang ghi ở `LATEST` |
 | GET | `/models/{version}` | — | Xem metadata chi tiết của một phiên bản |
 
 Toàn bộ trạng thái (`_state`: catalog, scaler, index_built_at, text_model) chỉ giữ trong RAM của tiến trình FastAPI — không dùng chung DB với backend, nên backend phải gọi lại `/catalog/sync` mỗi khi ML service khởi động lại.
 
-## 11. Kiểm thử bắt buộc (`ml-service/tests/`, 6 file)
+## 11. Kiểm thử bắt buộc (`ml-service/tests/`, 9 file test + `conftest.py`)
 
 | File | Test | Chặn lỗi gì |
 |---|---|---|
@@ -305,6 +308,9 @@ Toàn bộ trạng thái (`_state`: catalog, scaler, index_built_at, text_model)
 | | `test_need_text_produces_valid_query` | Kết quả Mô hình C không dùng được làm đầu vào Mô hình B |
 | `test_priority_sensitivity.py` | `test_performance_priority_raises_power`, `test_mobility_priority_lowers_weight`, `test_price_priority_lowers_price`, `test_display_priority_improves_screen` (quét theo từng phân khúc) | Kéo thanh ưu tiên lên nhưng kết quả không đổi đúng hướng |
 | | `test_priority_changes_actually_change_results`, `test_conflicting_priorities_still_reasonable`, `test_all_extreme_combinations_return_results` | Trường hợp ưu tiên mâu thuẫn / tổ hợp cực trị làm hệ thống lỗi hoặc trả về rỗng |
+| `test_data_format.py` | `test_real_catalog_passes`, `test_semicolon_file_is_explained`, `test_decimal_comma_and_bad_segment_detected` | File catalog sửa bằng Excel sai định dạng (dấu `;`, số thập phân dùng dấu phẩy, `segment` viết thường) không bị báo lỗi rõ ràng |
+| `test_imports.py` | `test_every_internal_import_resolves` | Import nội bộ (kể cả đặt trong hàm) trỏ tới module/tên không còn tồn tại sau khi dời file |
+| `test_segment_explain.py` | `test_explain_distance_matches_knn`, `test_explain_raw_values_roundtrip`, `test_scaling_info_order`, `test_training_names_match_when_fitted_like_production`, `test_training_names_none_when_fitted_on_other_rows`, `test_explain_includes_neighbor_names` | Số liệu "!" (giải thích toán học của Mô hình A) không khớp khoảng cách/láng giềng thật của kNN |
 | `conftest.py` | fixture `enriched_catalog`, `personas` | Dữ liệu dùng chung cho toàn bộ test trên, đọc từ `catalog_vn.csv` và `personas.json` |
 
 Chạy toàn bộ: `cd ml-service && pytest -v`.

@@ -1,10 +1,15 @@
 # Hướng dẫn đọc metadata.json
 
 Mỗi phiên bản mô hình được lưu ở thư mục `artifacts/clf-YYYY.MM.DD-HHMMSS/`, chứa:
-- `model.joblib` — mô hình kNN (fit Pipeline chuẩn hóa + kNN)
-- `metadata.json` — tất cả thông tin huấn luyện (tham số, điểm, baseline, k_curve)
+- `model.joblib` — mô hình kNN (fit Pipeline chuẩn hóa + kNN) của Mô hình A
+- `text_model.joblib` — Mô hình C (TF-IDF + kNN đọc câu nhu cầu tự do), huấn luyện cùng lúc
+- `metadata.json` — tất cả thông tin huấn luyện (tham số, điểm, baseline, k_curve, kết quả Mô hình C)
 - `confusion_matrix.png` — ảnh ma trận nhầm lẫn (dùng slide)
 - `k_curve.png` — ảnh đường cong k (dùng slide)
+
+Lưu ý: `.gitignore` bỏ qua `artifacts/*/`; chỉ phiên bản đang dùng `clf-2026.09.27-160831` được đưa lên git
+(cùng `LATEST` và `evaluation.json`). Các phiên bản khác chỉ có trên máy đã huấn luyện. Ngoài ra thư mục `artifacts/`
+còn có `evaluation.json` do `python -m app.lifecycle.evaluate` ghi (xem mục 10).
 
 ---
 
@@ -32,6 +37,9 @@ cat artifacts/clf-2026.09.27-160831/metadata.json
 | **dataset_hash** | Hash SHA256 của catalog_vn.csv | `8f75c4cc7a4...` | Phát hiện dữ liệu đổi (nếu hash khác → retrain) |
 | **n_samples** | Tổng máy trong dữ liệu | `1000` | Kiểm tra dữ liệu đầy đủ |
 | **class_counts** | Số máy per lớp | `{"OFFICE": 344, "GAMING": 335, ...}` | Kiểm tra cân bằng dữ liệu |
+| **cv_fold_scores** | macro-F1 của từng phần trong 5 phần CV (bộ tham số tốt nhất); mean và std ở mục 4 tính từ 5 số này | `[0.8, 0.75, ...]` | Màn Quản lý mô hình hiện bảng "5 lần". **Chỉ có từ các bản huấn luyện ngày 13/10/2026 trở đi**; bản `160831` đang dùng chưa có trường này |
+| **baseline.rule_confusion_matrix** | Ma trận nhầm lẫn của luật if-else trên 200 máy test | ma trận 4x4 | Màn Quản lý mô hình giải thích vì sao luật đạt `rule_f1_macro`. Chỉ có từ bản `clf-2026.10.13-080114` trở đi |
+| **text_model** | Kết quả Mô hình C: `n_samples` (132 câu), `labels` (6 nhóm nhu cầu), `f1_macro_by_k`, `best_k` (7), `cv_f1_macro` (0.7725) | | Từ các bản huấn luyện ngày 26/09/2026 trở đi (bản `120600`, `121519` cũ hơn không có) |
 
 ### 3. Tham số mô hình (GridSearchCV chọn)
 
@@ -102,7 +110,7 @@ cat artifacts/clf-2026.09.27-160831/metadata.json
 ```
 
 **So sánh:**
-- Dummy 0,128 < Rule 0,632 < **kNN 0,787** ✓ (hơn rule 25%)
+- Dummy 0,128 < Rule 0,632 < **kNN 0,787** ✓ (hơn luật 15,5 điểm macro-F1, tức khoảng 25% tương đối)
 - Dùng để bảo vệ: "kNN không phải "may mắn", mà thực sự học được"
 
 ### 7. Đường cong k (từng giá trị k)
@@ -203,4 +211,14 @@ Trước khi trình bày, **kiểm tra 5 điều này từ metadata:**
 
 ---
 
-**Lần sau khi retrain, metadata.json sẽ tự động cập nhật. Chỉ cần bấm "Đưa vào sử dụng" tay mới đổi LATEST.**
+## 10. `artifacts/evaluation.json` (khác với `metadata.json`)
+
+`python -m app.lifecycle.evaluate` ghi file này, gồm `model_a` (CV 5 phần trên **cả 1.000 máy**, ma trận nhầm lẫn, báo cáo từng lớp),
+`model_b` (P@5, nDCG@5, đúng ngân sách trên 30 persona, so 3 baseline), `model_c` (CV 132 câu) và `search_effort`
+(số máy phải xem khi tìm tay so với dùng hệ thống). Số `model_a.cv_f1_macro_mean` (0,7729) **không bằng** `cv_f1_macro_mean`
+trong `metadata.json` (0,7938) vì `evaluate.py` cố định k = 15, weights = distance còn `train.py` dùng bộ tham số tốt nhất từ
+grid search (k = 7, uniform) và chỉ CV trên 800 máy phần học. Khi trích số cho báo cáo phải ghi rõ lấy từ file nào.
+
+---
+
+**Mỗi lần huấn luyện (nút "Huấn luyện mô hình mới" hoặc `python -m app.lifecycle.train`) sinh THÊM một thư mục phiên bản mới với `metadata.json` riêng; không ghi đè bản cũ và không tự đổi `LATEST`. Chỉ khi bấm "Đưa vào sử dụng" (hoặc "Quay lại phiên bản này") ở `/admin/models` thì `LATEST` mới đổi.**

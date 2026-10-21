@@ -1,7 +1,7 @@
 # 15 — Hướng dẫn hiểu & trình bày 3 mô hình (theo phân công nhóm)
 
 > Tài liệu học + nguồn để làm slide/báo cáo. Mọi con số đều **đã kiểm chứng bằng cách chạy lại
-> mô hình thật** (artifact `clf-2026.09.27-012747`, `evaluation.json`) và truy được về file code.
+> mô hình thật** (artifact `clf-2026.09.27-160831` (bản đang dùng, file `LATEST`), `evaluation.json`) và truy được về file code.
 > Phần của thành viên 2, 3 được bổ sung dần khi nhóm học xong từng mô hình.
 
 | Thành viên | Mô hình | Làm gì (1 câu) | Thuật toán | Trạng thái tài liệu |
@@ -29,14 +29,14 @@ so với mốc luật tay 0,632 và đoán bừa 0,128.
 
 | Giai đoạn | Việc | Ý chính | Chỗ trong code |
 |---|---|---|---|
-| Huấn luyện (chạy một lần, ngoại tuyến) | Chia dữ liệu | 800 máy học, 200 máy giấu; giữ tỷ lệ 4 phân khúc; seed 42 | `lifecycle/train.py:53` |
-| | Chọn tham số | thử 16 k x 2 cách phiếu x 2 cách đo = 64 tổ hợp, kiểm thử chéo 5 phần = 320 lần học; chuẩn hóa nằm trong Pipeline | `models/classifier.py:21`, `:40` |
-| | Chấm điểm | đoán 200 máy giấu, ra ma trận nhầm lẫn, precision, recall, macro-F1 0,787 | `lifecycle/train.py:69-72` |
-| | So mốc | dummy 0,128; luật tay 0,632; kNN hơn rõ | `models/classifier.py:48`, `:64` |
-| | Lưu | thư mục phiên bản: `model.joblib`, `metadata.json`, 2 ảnh | `lifecycle/train.py:86-130` |
+| Huấn luyện (chạy một lần, ngoại tuyến) | Chia dữ liệu | 800 máy học, 200 máy giấu; giữ tỷ lệ 4 phân khúc; seed 42 | `lifecycle/train.py:89` |
+| | Chọn tham số | thử 16 k x 2 cách phiếu x 2 cách đo = 64 tổ hợp, kiểm thử chéo 5 phần = 320 lần học; chuẩn hóa nằm trong Pipeline | `models/classifier.py:28`, `:43` |
+| | Chấm điểm | đoán 200 máy giấu, ra ma trận nhầm lẫn, precision, recall, macro-F1 0,787 | `lifecycle/train.py:110-112` |
+| | So mốc | dummy 0,128; luật tay 0,632; kNN hơn rõ | `models/classifier.py:70`, `:54` |
+| | Lưu | thư mục phiên bản: `model.joblib`, `metadata.json`, 2 ảnh | `lifecycle/train.py:129-184` |
 | Phục vụ (mỗi lần có máy mới) | Backend gửi 11 thông số | `predictSegment` | `backend/.../laptops/segment.service.ts` |
-| | ML chuẩn hóa, tìm 7 láng giềng, đếm phiếu | xác suất = số phiếu ÷ 7 | `app/main.py:98` |
-| | Backend so với ngưỡng 0,6 | từ 5/7 phiếu: VERIFIED; thấp hơn: NEEDS_REVIEW | `segment.service.ts:138` |
+| | ML chuẩn hóa, tìm 7 láng giềng, đếm phiếu | xác suất = số phiếu ÷ 7 | `app/main.py:99` |
+| | Backend so với ngưỡng 0,6 | từ 5/7 phiếu: VERIFIED; thấp hơn: NEEDS_REVIEW | `segment.service.ts:155` |
 
 **Năm con số cần nhớ:** 7 (số láng giềng), 64 tổ hợp, 0,787 (macro-F1), 0,6 (ngưỡng tin cậy), 0,375 (recall CREATOR, điểm yếu).
 
@@ -101,7 +101,7 @@ d(máy 1, máy 2) = √( Σ (đặc trưng_j của máy 1 − đặc trưng_j c�
 
 ## 1.4 Dữ liệu đưa vào được xử lý thế nào (và vì sao)
 
-Code: `ml-service/app/data/features.py` — `MODEL_A_FEATURES` (dòng 30), `build_model_a_preprocessor()` (dòng 188).
+Code: `ml-service/app/data/features.py` — `MODEL_A_FEATURES` (dòng 29), `build_model_a_preprocessor()` (dòng 187).
 
 | Nhóm | Đặc trưng | Xử lý | Vì sao |
 |---|---|---|---|
@@ -140,7 +140,7 @@ thuật. (Giá chỉ được dùng ở Mô hình B.)
 
 ## 1.6 Chọn tham số — "ta không biết trước, nên thử rồi đo"
 
-Code: `ml-service/app/models/classifier.py` — `PARAM_GRID` (dòng 21–25), `grid_search()` (dòng 40).
+Code: `ml-service/app/models/classifier.py` — `PARAM_GRID` (dòng 28–32), `grid_search()` (dòng 43).
 
 `GridSearchCV` thử **mọi tổ hợp** rồi chọn bộ có macro-F1 cao nhất bằng kiểm thử chéo 5 phần:
 
@@ -155,12 +155,12 @@ Code: `ml-service/app/models/classifier.py` — `PARAM_GRID` (dòng 21–25), `g
 - **Một câu:** mô hình đếm phiếu của k máy giống nhất để chọn phân khúc; `uniform` = mỗi máy 1 phiếu,
   `distance` = máy càng giống thì phiếu càng nặng; hệ thống thử cả hai lúc huấn luyện và giữ cách điểm
   cao hơn (hiện là `uniform`, k = 7).
-- **Luồng:** danh sách cách đếm (`classifier.py:23`) -> huấn luyện thử cả hai, chọn cách điểm cao nhất
-  -> lưu vào `model.joblib` -> khi dự đoán, `predict_proba` (`main.py:98`) tự đếm theo cách đã lưu.
-- **Cách đọc code:** chỉ 1 dòng do mình chọn (`classifier.py:23`); cách thắng nằm trong `model.joblib`
+- **Luồng:** danh sách cách đếm (`classifier.py:30`) -> huấn luyện thử cả hai, chọn cách điểm cao nhất
+  -> lưu vào `model.joblib` -> khi dự đoán, `predict_proba` (`main.py:99`) tự đếm theo cách đã lưu.
+- **Cách đọc code:** chỉ 1 dòng do mình chọn (`classifier.py:30`); cách thắng nằm trong `model.joblib`
   (xem bằng `python -m app.lifecycle.inspect_model`); không có hàm đếm phiếu nào tự viết, scikit-learn làm.
 - **Lưu ý:** không cần nhớ phép tính; hỏi "sao chọn uniform" thì trả lời "hệ thống tự thử rồi chọn theo
-  điểm kiểm thử chéo 0,7938". Model C (TV2) khác: cố định `distance` (`text_classifier.py:128`).
+  điểm kiểm thử chéo 0,7938". Model C (TV2) khác: cố định `distance` (`text_classifier.py:108`).
 - **Ví dụ khi cần giải thích kỹ:** 7 láng giềng của Predator Helios 0051 (CREATOR x3, ULTRABOOK x3, OFFICE x1):
   `uniform` hòa 3 - 3 (43%); `distance` cộng 1/khoảng cách: CREATOR 1,526 so với ULTRABOOK 1,348 (tỷ lệ 0,456).
   Tính từng bước ở docs/19 mục D6.
@@ -197,7 +197,7 @@ thật cũng mờ như vậy.
 
 ## 1.7b Không "rò rỉ dữ liệu" (điểm kỹ thuật hay hỏi)
 
-Bước chuẩn hóa **nằm trong `Pipeline`** (`classifier.py` dòng 41–53), không fit ngoài. Nếu fit ngoài,
+Bước chuẩn hóa **nằm trong `Pipeline`** (`classifier.py` dòng 35–40, hàm `build_pipeline`), không fit ngoài. Nếu fit ngoài,
 khi kiểm thử chéo bộ chuẩn hóa đã "nhìn thấy" dữ liệu kiểm tra → điểm cao giả (*data leakage*).
 Trong Pipeline, scikit-learn tự fit lại bộ chuẩn hóa **chỉ trên tập huấn luyện của mỗi phần**.
 Có test chặn lỗi này: `ml-service/tests/test_classifier.py` (`test_scaler_inside_pipeline`).
@@ -210,8 +210,8 @@ Có test chặn lỗi này: `ml-service/tests/test_classifier.py` (`test_scaler_
 | Mô hình, GridSearch, baseline, đường cong k | `ml-service/app/models/classifier.py` |
 | Huấn luyện + lưu phiên bản | `ml-service/app/lifecycle/train.py`, `ml-service/app/lifecycle/registry.py` |
 | Đo lại kiểm thử chéo, ma trận nhầm lẫn | `ml-service/app/lifecycle/evaluate.py`, `ml-service/artifacts/evaluation.json` |
-| Endpoint `/predict-segment` | `ml-service/app/main.py` (hàm `predict_segment`, dòng 86–120) |
-| Backend: gọi mô hình + quyết định VERIFIED/NEEDS_REVIEW | `backend/src/modules/laptops/segment.service.ts` (`predictSegment` dòng 59; `applySegmentLabel` dòng 104) |
+| Endpoint `/predict-segment` | `ml-service/app/main.py` (hàm `predict_segment`, dòng 90–126) |
+| Backend: gọi mô hình + quyết định VERIFIED/NEEDS_REVIEW | `backend/src/modules/laptops/segment.service.ts` (`predictSegment` dòng 73; `applySegmentLabel` dòng 123) |
 | Giao diện gợi ý phân khúc + 7 láng giềng | `frontend/src/components/admin/SegmentSuggester.tsx` |
 | Hàng đợi duyệt nhãn | `frontend/src/pages/admin/AdminReviewQueue.tsx` |
 | Kiểm thử | `ml-service/tests/test_classifier.py` |
@@ -228,8 +228,9 @@ Có test chặn lỗi này: `ml-service/tests/test_classifier.py` (`test_scaler_
 4. **Làm sao biết không chỉ "đoán đúng nhờ may"?** So với 2 baseline (đoán lớp đông: 0,128; luật
    if-else: 0,632); kNN đạt 0,773–0,787.
 5. **Vì sao không đưa giá vào?** Để mô hình học theo *cấu hình*, không theo *giá* (quyết định D-04).
-6. **Khi AI không chắc thì sao?** Độ tin cậy < 0,6 → NEEDS_REVIEW, người xác nhận; có thể **khóa
-   nhãn** để mô hình không ghi đè quyết định của con người.
+6. **Khi AI không chắc thì sao?** Độ tin cậy < 0,6 → NEEDS_REVIEW, người xác nhận; nhãn người đã
+   duyệt được **tự bảo vệ** (hàm `isHumanDecided` ở `segment.service.ts`): sửa máy sau đó mô hình không ghi đè; hệ thống
+   không còn ô "khóa nhãn" riêng.
 7. **Hạn chế?** CREATOR ↔ GAMING nhầm lẫn (recall CREATOR 0,44); dữ liệu là **tổng hợp có logic**,
    chưa phải catalog thu thập thật (xem `docs/14_KET_QUA_THUC_NGHIEM.md` mục 7).
 
@@ -249,7 +250,7 @@ Có test chặn lỗi này: `ml-service/tests/test_classifier.py` (`test_scaler_
 | Câu hỏi | Trả lời |
 |---|---|
 | Ai tính? | `StandardScaler` (dòng `("sc", StandardScaler())` ở `ml-service/app/data/features.py`), tự tính lúc **huấn luyện** |
-| Tính trên dữ liệu nào? | **800 máy huấn luyện** (80% của 1.000 máy), do `train_test_split(test_size=0.2, stratify, random_state=42)` ở `ml-service/app/lifecycle/train.py` dòng 47; 200 máy còn lại chỉ dùng kiểm tra |
+| Tính trên dữ liệu nào? | **800 máy huấn luyện** (80% của 1.000 máy), do `train_test_split(test_size=0.2, stratify, random_state=42)` ở `ml-service/app/lifecycle/train.py` dòng 89; 200 máy còn lại chỉ dùng kiểm tra |
 | Lưu ở đâu? | Trong file mô hình `ml-service/artifacts/clf-.../model.joblib`; khi có máy mới, ML dùng đúng 2 con số này, **không tính lại** |
 | Công thức? | trung bình = tổng ÷ n; độ lệch chuẩn = √(tổng (x − trung bình)² ÷ n) (chia n, tức `ddof=0`; Excel: `STDEV.P`) |
 
@@ -369,7 +370,8 @@ Tác động lên mô hình chỉ xảy ra ở bước 3; bản thân nút xuấ
 2. Bấm icon **bút chì (Sửa)** ở cuối dòng `ASUS TUF Gaming 0001`.
 3. Trong form bấm nút **"AI gợi ý phân khúc từ cấu hình"**.
 4. Kết quả mong đợi: `Dự đoán: Gaming 100%`; "7 máy gần nhất ... đã bỏ phiếu: 7 Gaming"; khoảng cách `0.00 (chính nó), 1.79, 1.83, 1.99, 2.12, 2.14, 2.24`.
-5. Bấm **Hủy** (không lưu gì). *Lời nói gợi ý:* "7 máy giống nhất đều là Gaming nên AI chắc chắn 100%".
+5. (Tùy chọn) bấm **Chi tiết** cạnh các thẻ khoảng cách để mở cửa sổ toán học 5 bước (chuẩn hóa, đo khoảng cách tới 800 máy, 7 láng giềng, đếm phiếu, so ngưỡng 0,6); icon **!** trên từng thẻ `#i` mở bảng tính khoảng cách của máy đó.
+6. Bấm **Hủy** (không lưu gì). *Lời nói gợi ý:* "7 máy giống nhất đều là Gaming nên AI chắc chắn 100%".
 
 **Demo 2 — trường hợp RANH GIỚI (cần xác minh)**
 1. Cũng ở trang Laptop, tìm `Predator Helios 0051`, bấm icon **bút chì (Sửa)**, bấm nút AI như trên.
@@ -381,8 +383,12 @@ Tác động lên mô hình chỉ xảy ra ở bước 3; bản thân nút xuấ
 2. Bấm **Lưu**. Mong đợi thông báo "Đã gán phân khúc: Gaming"; hàng mới có cột Phân khúc là Gaming.
 3. **Xóa máy thử** sau khi demo (icon thùng rác ở cuối dòng đó).
 
-**Demo 4 — hàng đợi "Duyệt nhãn"**: menu **Dữ liệu → Duyệt nhãn** (có huy hiệu số máy đang chờ). Mỗi thẻ hiện
-phân bố xác suất, ô chọn phân khúc, nút Duyệt.
+**Demo 4 — hàng đợi "Duyệt nhãn"**: menu **Dữ liệu → Duyệt nhãn** (có huy hiệu số máy đang chờ). Đầu trang có
+nút **Xuất nhãn đã duyệt (CSV)** và thanh lọc: ô tìm theo tên/SKU/hãng, lọc Hãng, lọc "Phân khúc AI gán", sắp xếp,
+nút **Xóa lọc**; danh sách có phân trang (10/20/50 máy mỗi trang). Mỗi thẻ hiện thông tin máy, phân bố xác suất,
+nút **Chi tiết** (mở cùng cửa sổ toán học 5 bước, tính lại bằng mô hình đang dùng và nêu rõ nếu khác nhãn đang lưu),
+ô chọn phân khúc và nút **Duyệt**. Chọn khác nhãn AI thì hiện cảnh báo "sẽ lưu nhãn bạn chọn, mô hình không tự đổi lại".
+Dữ liệu hàng đợi lấy từ dự đoán thật của mô hình (`backend/scripts/seedReviewQueue.ts`).
 
 ---
 

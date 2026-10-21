@@ -49,13 +49,13 @@ thành một thuật toán tính được bằng máy tính.
 
 Trước khi nhóm quyết định dùng kNN làm lõi, hướng tiếp cận "hiển nhiên" nhất mà một người mới học
 lập trình thường nghĩ tới là **luật if-else** (rule-based), việc này cũng chính là baseline được
-so sánh trong đồ án (`rule_based_baseline` — [ml-service/app/models/classifier.py:77](../ml-service/app/models/classifier.py)):
+so sánh trong đồ án (`rule_based_baseline` — [ml-service/app/models/classifier.py:54](../ml-service/app/models/classifier.py)):
 
 ```
-Nếu CPU điểm > 20000 VÀ có GPU rời VÀ RAM >= 16GB  → Gaming
-Nếu trọng lượng < 1.5kg VÀ không có GPU rời         → Ultrabook
-Nếu RAM >= 32GB VÀ có GPU rời mạnh                  → Creator
-Ngược lại                                            → Office
+Nếu có GPU rời VÀ tần số quét >= 120Hz                → Gaming
+Nếu màn sRGB 100% VÀ CPU thuộc top 30% (phân vị 70)   → Creator
+Nếu trọng lượng <= 1.4kg                              → Ultrabook
+Ngược lại                                              → Office
 ```
 
 Cách này có 3 vấn đề nền tảng mà kNN giải quyết được:
@@ -107,7 +107,7 @@ số hàng chục) — dù cả hai có thể quan trọng như nhau với ngư�
 
 **Giải pháp**: chuẩn hoá mỗi đặc trưng về cùng một thang đo trước khi tính khoảng cách — đồ án
 dùng `StandardScaler` (z-score: trừ trung bình, chia độ lệch chuẩn) —
-[ml-service/app/models/retriever.py:81-85](../ml-service/app/models/retriever.py). Sau bước này, "1 đơn vị" của
+[ml-service/app/models/retriever.py:70-74](../ml-service/app/models/retriever.py). Sau bước này, "1 đơn vị" của
 CPU score và "1 đơn vị" của giá đều mang cùng ý nghĩa thống kê (số độ-lệch-chuẩn so với trung
 bình), nên phép cộng khoảng cách giữa các chiều mới công bằng.
 
@@ -116,7 +116,7 @@ bình), nên phép cộng khoảng cách giữa các chiều mới công bằng.
 trên toàn bộ dữ liệu (gồm cả phần sẽ dùng để đánh giá) thì mô hình đã "nhìn trộm" thống kê của dữ
 liệu kiểm tra trước khi bị kiểm tra — gọi là **rò rỉ dữ liệu (data leakage)**, làm điểm đánh giá
 ảo cao hơn thực tế. Đồ án ép `StandardScaler` phải nằm **bên trong** `Pipeline` của scikit-learn
-(`build_pipeline()` — [ml-service/app/models/classifier.py:41](../ml-service/app/models/classifier.py)), được
+(`build_pipeline()` — [ml-service/app/models/classifier.py:35](../ml-service/app/models/classifier.py)), được
 kiểm chứng bằng test riêng `test_scaler_inside_pipeline`.
 
 ### 3.3 Trọng số (weights) — không phải mọi đặc trưng đều quan trọng như nhau
@@ -141,9 +141,9 @@ Với Euclidean thường, khoảng cách là **hai chiều**: nếu bạn cần
 hướng ngược lại — quá yếu). Điều này vô lý với trực giác con người: **máy mạnh hơn nhu cầu không
 đáng bị coi là "tệ"** như máy yếu hơn nhu cầu.
 
-Giải pháp của đồ án — [ml-service/app/models/retriever.py:201-223](../ml-service/app/models/retriever.py)
+Giải pháp của đồ án — [ml-service/app/models/retriever.py:163-183](../ml-service/app/models/retriever.py)
 (`one_sided_distance`) — mỗi đặc trưng có một "hướng tốt" khai báo trước trong
-`FEATURE_DIRECTION` ([retriever.py:51-68](../ml-service/app/models/retriever.py)):
+`FEATURE_DIRECTION` ([retriever.py:44-67](../ml-service/app/models/retriever.py)):
 
 ```
 huong +1 (cang cao cang tot, vd CPU, RAM):  pen = max(0, q - x)   # chi phat khi may YEU HON q
@@ -208,7 +208,7 @@ ColumnTransformer([
   dùng ở Mô hình B (xếp hạng), không dùng để phân loại. Test `test_price_not_in_classifier` chặn
   việc ai đó vô tình thêm giá vào.
 
-**Bước 2 — Thuật toán kNN** — [ml-service/app/models/classifier.py:41-54](../ml-service/app/models/classifier.py)
+**Bước 2 — Thuật toán kNN** — [ml-service/app/models/classifier.py:35-40](../ml-service/app/models/classifier.py)
 (`build_pipeline`):
 ```python
 def build_pipeline() -> Pipeline:
@@ -219,7 +219,7 @@ def build_pipeline() -> Pipeline:
 ```
 
 **Bước 3 — Dò tham số tốt nhất** — `GridSearchCV` thử **mọi tổ hợp** trong lưới tham số
-([classifier.py:30-38](../ml-service/app/models/classifier.py)): `k` ∈ {1, 3, 5, …, 31} (số lẻ để tránh
+([classifier.py:28-32](../ml-service/app/models/classifier.py)): `k` ∈ {1, 3, 5, …, 31} (số lẻ để tránh
 hoà phiếu) × `weights` ∈ {uniform, distance} × `metric` ∈ {euclidean, manhattan} = 64 cấu hình,
 mỗi cấu hình chạy `StratifiedKFold` 5 lần, chọn cấu hình có macro-F1 trung bình cao nhất.
 "Stratified" nghĩa là mỗi lần chia dữ liệu đều giữ đúng TỈ LỆ 4 phân khúc như bộ gốc, tránh ăn
@@ -248,15 +248,15 @@ Khác với Mô hình A (trả lời "thuộc nhóm nào"), Mô hình B trả l�
 **4 bước xử lý thật, theo đúng thứ tự code chạy:**
 
 **Bước 1 — Dựng "máy trong mơ" (ideal vector) từ mức ưu tiên** —
-`build_ideal_vector()` [retriever.py:88-147](../ml-service/app/models/retriever.py). Đây không phải một
+`build_ideal_vector()` [retriever.py:77-121](../ml-service/app/models/retriever.py). Đây không phải một
 máy có thật, mà là một **điểm trong không gian nhiều chiều** được suy ra từ phân vị (percentile)
 của chính tập ứng viên. Ví dụ cụ thể: người dùng chọn "hiệu năng" = 5/5 → tra bảng
-`PERCENTILE_BY_PRIORITY` ([retriever.py:21](../ml-service/app/models/retriever.py)) ra phân vị 90 → nghĩa
+`PERCENTILE_BY_PRIORITY` ([retriever.py:17](../ml-service/app/models/retriever.py)) ra phân vị 90 → nghĩa
 là "CPU trong mơ" = giá trị CPU mà chỉ 10% máy trong catalog mạnh hơn (một cách nói: "tôi muốn một
 trong những máy mạnh nhất, nhưng không nhất thiết là mạnh NHẤT tuyệt đối").
 
 **Bước 2 — Tính trọng số mỗi đặc trưng** — `build_weights()`
-[retriever.py:150-186](../ml-service/app/models/retriever.py). Ví dụ cụ thể (trích nguyên văn docstring
+[retriever.py:124-160](../ml-service/app/models/retriever.py). Ví dụ cụ thể (trích nguyên văn docstring
 trong code): người dùng đặt "hiệu năng" = 5/5, phân khúc GAMING có hệ số nền mặc định cho nhóm
 hiệu năng là 1.3 → trọng số thô của nhóm = `5 × 1.3 = 6.5`. Nhóm hiệu năng gồm 4 đặc trưng
 (cpu_score, gpu_score, ram_gb, ssd_gb) nên mỗi đặc trưng nhận `6.5 / 4 = 1.625`. Cuối cùng TẤT CẢ
@@ -265,8 +265,8 @@ công thức Euclidean có trọng số (mục 3.3).
 
 **Bước 3 — Tính khoảng cách MỘT PHÍA và đưa thẳng vào kNN** —
 `one_sided_distance()` + `make_one_sided_metric()`
-[retriever.py:201-241](../ml-service/app/models/retriever.py), rồi truyền thẳng vào
-`NearestNeighbors(metric=callable)` ở [retriever.py:283-287](../ml-service/app/models/retriever.py). Đây là
+[retriever.py:163-198](../ml-service/app/models/retriever.py), rồi truyền thẳng vào
+`NearestNeighbors(metric=callable)` ở [retriever.py:236-240](../ml-service/app/models/retriever.py). Đây là
 điểm mấu chốt trả lời yêu cầu "kNN phải là lõi, không phải xếp hạng lại bên ngoài": hàm khoảng
 cách tuỳ biến được đưa **trực tiếp vào tham số `metric` của thuật toán kNN gốc**, không phải chạy
 kNN xong rồi viết thêm code để "sắp xếp lại theo ý mình".
@@ -277,30 +277,30 @@ kNN xong rồi viết thêm code để "sắp xếp lại theo ý mình".
 > sai thứ tự làm **lật dấu phạt** — hệ thống vô tình ưu tiên máy YẾU HƠN thay vì MẠNH HƠN. Lỗi
 > này được phát hiện bằng cách so sánh thủ công một trường hợp cụ thể (máy mạnh hơn nhu cầu phải
 > được xếp hạng cao, nhưng thực tế lại xếp thấp), sửa bằng cách đảo tham số tường minh trong
-> `metric()` ở [retriever.py:237-239](../ml-service/app/models/retriever.py), và chặn tái phát bằng
+> `metric()` ở [retriever.py:194-196](../ml-service/app/models/retriever.py), và chặn tái phát bằng
 > `test_one_sided_metric_argument_order` trong
 > [ml-service/tests/test_one_sided_metric.py](../ml-service/tests/test_one_sided_metric.py). Sau
 > khi sửa, nDCG@5 (độ đo chất lượng xếp hạng) tăng từ 0,589 lên 0,788 trong lần đo đó — con số cụ
 > thể chứng minh lỗi này ảnh hưởng lớn thế nào.
 
 **Bước 4 — Lọc mềm theo phân khúc thay vì lọc cứng** —
-[retriever.py:271-277](../ml-service/app/models/retriever.py). Thay vì loại bỏ thẳng các máy khác phân khúc
+[retriever.py:224-229](../ml-service/app/models/retriever.py). Thay vì loại bỏ thẳng các máy khác phân khúc
 mong muốn (lọc cứng — có thể bỏ sót máy tốt), "độ khớp phân khúc" được đưa vào làm **một đặc
 trưng nữa trong metric** (trọng số cố định `SEGMENT_SOFT_WEIGHT = 0.18`
-— [retriever.py:247](../ml-service/app/models/retriever.py)): máy khác phân khúc bị trừ điểm nhẹ nhưng
+— [retriever.py:203](../ml-service/app/models/retriever.py)): máy khác phân khúc bị trừ điểm nhẹ nhưng
 **vẫn có cơ hội** lọt top-5 nếu các mặt khác thực sự vượt trội.
 
 **Ứng dụng thật mới nhất — khuyến mãi & lượt bán** (trả lời yêu cầu: "máy giá gốc cao hơn nhưng
 giảm giá sâu hơn, bán chạy hơn vẫn có thể được chọn nhiều hơn"): 2 đặc trưng `discount_percent`
 (% giảm giá) và `sales_score` (lượt bán, đã log-hoá) được thêm vào nhóm `"popularity"`
-([retriever.py:31-37](../ml-service/app/models/retriever.py)), hướng luôn là "+1" (càng cao càng tốt, không
-phạt khi vượt — [retriever.py:63-64](../ml-service/app/models/retriever.py)), với trọng số **cố định**
+([retriever.py:19-30](../ml-service/app/models/retriever.py)), hướng luôn là "+1" (càng cao càng tốt, không
+phạt khi vượt — [retriever.py:56-57](../ml-service/app/models/retriever.py)), với trọng số **cố định**
 `POPULARITY_WEIGHT = 0.12` (không có thanh trượt riêng cho người dùng chỉnh, vì đây là tín hiệu
 hành vi thị trường, không phải tiêu chí kỹ thuật người dùng tự chọn).
 
 **Hai chức năng phụ dùng lại cùng hạ tầng Mô hình B:**
 - **"Máy tương tự" trên trang Chi tiết** — `similar_items()`
-  ([retriever.py:303-311](../ml-service/app/models/retriever.py)): cùng `NearestNeighbors`, nhưng điểm
+  ([retriever.py:256-264](../ml-service/app/models/retriever.py)): cùng `NearestNeighbors`, nhưng điểm
   truy vấn là **chính vector của máy đang xem** (không phải hồ sơ nhu cầu), dùng Euclidean **hai
   phía** thông thường (ở đây cần tìm máy *giống nhau*, mạnh hơn hay yếu hơn đều là khác biệt), rồi
   bỏ kết quả đầu tiên vì luôn là chính nó (khoảng cách 0).
@@ -330,7 +330,7 @@ nhiều câu nên trọng số thấp, nhưng "kế toán" chỉ xuất hiện �
 giúp phân biệt nhóm tốt hơn là đếm từ đơn thuần.
 
 **Code thật** — `build_text_pipeline()`
-[ml-service/app/models/text_classifier.py:94-128](../ml-service/app/models/text_classifier.py):
+[ml-service/app/models/text_classifier.py:89-117](../ml-service/app/models/text_classifier.py):
 ```python
 FeatureUnion([
     ("word", TfidfVectorizer(analyzer="word", ngram_range=(1, 2), ...)),   # cum 1-2 tu lien tiep
@@ -355,7 +355,7 @@ Hai điểm đáng chú ý:
 
 Phần **trích số cụ thể** (ngân sách "tầm 20 triệu", ràng buộc "dưới 1.4kg") vẫn dùng regex —
 `extract_budget()` / `extract_constraints()`
-([text_classifier.py:139-192](../ml-service/app/models/text_classifier.py)) — vì đây là tri thức HỖ TRỢ
+([text_classifier.py:119-171](../ml-service/app/models/text_classifier.py)) — vì đây là tri thức HỖ TRỢ
 (trích số, không cần "học"), còn việc **phân loại nhóm nhu cầu** (phần khó, cần hiểu ý nghĩa) mới
 là việc do kNN đảm nhiệm.
 
@@ -411,7 +411,7 @@ cd ml-service
 pytest -v
 ```
 
-22 hàm test / 34 ca kiểm thử (một số hàm chạy lặp qua 4 phân khúc). Mỗi test chặn đúng 1 loại lỗi
+33 hàm test / 45 ca kiểm thử (một số hàm chạy lặp qua 4 phân khúc; đếm bằng `pytest --collect-only -q`). Mỗi test chặn đúng 1 loại lỗi
 kNN hay gặp:
 
 | File | Test | Chặn lỗi gì |
@@ -420,6 +420,7 @@ kNN hay gặp:
 | | `test_price_not_in_classifier` | Ai đó vô tình thêm `price_vnd` vào đặc trưng Mô hình A |
 | | `test_reproducible` | Cùng seed 42 nhưng train ra kết quả khác nhau |
 | | `test_scale_invariance` | Đổi đơn vị đo làm đổi kết quả phân lớp |
+| | `test_neighbors_explain_the_vote` | Danh sách láng giềng trả về không khớp tỉ lệ `predict_proba` thật |
 | `test_one_sided_metric.py` | `test_stronger_and_cheaper_not_penalized` | Máy mạnh hơn/rẻ hơn nhu cầu bị phạt oan |
 | | `test_one_sided_metric_argument_order` | Lỗi thứ tự tham số `metric(q, x)` của sklearn (mục 4.2) tái phát |
 | | `test_cheap_priority_returns_cheaper_machines` | Ưu tiên tiết kiệm nhưng kết quả không rẻ hơn |
@@ -431,6 +432,9 @@ kNN hay gặp:
 | `test_personas.py` | `test_personas` | 30 persona chạy qua đúng luồng, yêu cầu ≥ 90% đạt kỳ vọng |
 | | `test_need_text_model_on_personas` | Mô hình C hiểu sai câu nhu cầu của persona |
 | | `test_need_text_produces_valid_query` | Kết quả Mô hình C không dùng được làm đầu vào Mô hình B |
+| `test_data_format.py` | 3 hàm | File catalog sửa bằng Excel sai định dạng (dấu `;`, số thập phân dùng dấu phẩy, `segment` viết thường) không bị báo lỗi rõ ràng |
+| `test_imports.py` | `test_every_internal_import_resolves` | Import nội bộ trỏ tới module/tên không còn tồn tại sau khi dời file |
+| `test_segment_explain.py` | 6 hàm | Số liệu "!" giải thích toán học của Mô hình A không khớp khoảng cách/láng giềng thật |
 | `test_priority_sensitivity.py` | 7 hàm / 19 ca | Kéo thanh ưu tiên lên nhưng kết quả không đổi đúng hướng (quét 4 phân khúc + 81 tổ hợp cực trị) |
 
 ### 6.2 Tự kiểm tra bằng tay (hiểu cặn kẽ từng bước)
@@ -515,7 +519,7 @@ metric thật, nhưng **chưa chạy ablation** bật/tắt trên cùng 1 bộ d
 1. **Bắt đầu**: [ml-service/app/models/retriever.py](../ml-service/app/models/retriever.py) — đọc từ trên xuống
    theo đúng thứ tự file (docstring đầu file tóm tắt 5 thay đổi quan trọng nhất so với kNN gốc).
 2. **Cách 3 mô hình được ghép vào API thực tế**: [ml-service/app/main.py](../ml-service/app/main.py)
-   — endpoint `/recommend` ([main.py:172-218](../ml-service/app/main.py)) là nơi gọi cả `build_ideal_vector`,
+   — endpoint `/recommend` ([main.py:157-201](../ml-service/app/main.py)) là nơi gọi cả `build_ideal_vector`,
    `build_weights`, `recommend`, `match_pct` theo đúng thứ tự đã mô tả ở mục 4.2.
 3. **Cách chuẩn bị đặc trưng từ dữ liệu thô**: [ml-service/app/data/features.py](../ml-service/app/data/features.py)
    (hàm `enrich_catalog`) — nơi tính `value_index`, `ppi`, `discount_percent`, `sales_score`... từ

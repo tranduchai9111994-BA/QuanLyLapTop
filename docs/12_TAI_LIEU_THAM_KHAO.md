@@ -23,9 +23,12 @@
 12. Pedregosa, F., et al. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research, 12*, 2825–2830.
 
 ## Nguồn dữ liệu (ghi ngày truy cập)
-13. Kaggle — *Laptop Prices* dataset (ghi đúng tên tác giả, URL, giấy phép khi tải).
+13. Kaggle — *Laptop Prices* dataset. **Hiện chưa dùng trong đồ án** (catalog là dữ liệu tổng hợp có logic, xem `data/README.md`); chỉ đưa vào báo cáo nếu sau này thực sự tải và chạy đối chứng (khi đó ghi đúng tên tác giả, URL, giấy phép).
 14. PassMark Software — CPU Benchmarks và Video Card Benchmarks (ghi ngày tra điểm).
-15. Trang sản phẩm công khai của các nhà bán lẻ laptop tại Việt Nam (liệt kê trong `catalog_vn.csv`, cột `source_url`).
+15. Trang sản phẩm công khai của các nhà bán lẻ laptop tại Việt Nam — **chưa dùng**: cột `source_url` trong `catalog_vn.csv` hiện chỉ là giá trị giả (`https://example-retailer.vn/mock`); chỉ trích dẫn mục này khi thay bằng catalog thu thập thật.
 
 ## Giáo trình môn học
 16. Bài giảng C0–C4 môn Xây dựng hệ thống thông minh (GVHD Nguyễn Ngọc Duy): C1 khái niệm hệ thống thông minh; C2 học máy (kNN, khoảng cách Euclidean/Manhattan); C3 xây dựng và triển khai (giám sát, ghi đè tri thức, tạo tri thức mới); C4 phát triển ứng dụng.
+
+## Xử lý văn bản (Mô hình C)
+17. Salton, G., & Buckley, C. (1988). Term-weighting approaches in automatic text retrieval. *Information Processing & Management, 24*(5), 513–523. (Cơ sở của TF-IDF dùng trong Mô hình C.)

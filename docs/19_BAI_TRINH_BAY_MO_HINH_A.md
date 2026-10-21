@@ -3,6 +3,7 @@
 > **Cách luyện:** đọc phần **Lời nói**, che phần còn lại, tự nói lại; mở đúng file/màn hình ở phần **Chỉ trên màn hình**.
 > Mọi con số trong bài đều truy được về code hoặc `metadata.json`. Chỗ nào là số của lần chạy riêng, bài ghi rõ.
 > Phiên bản mô hình đang dùng: `clf-2026.09.27-160831` (`ml-service/artifacts/LATEST`).
+> Số liệu và số dòng code đã đối chiếu lại với mã nguồn ngày 21/10/2026 (HEAD `434e447`); nếu code đổi tiếp thì số dòng có thể lệch vài dòng, hãy tìm theo tên hàm.
 
 ---
 
@@ -23,7 +24,7 @@ so với đoán bừa **0,128** và luật if-else viết tay **0,632**.
 Mô hình A đoán nhãn từ cấu hình."
 
 ```
-Nhân viên thêm máy ─► Backend (segment.service.ts) ──POST /predict-segment──► ML (main.py:88)
+Nhân viên thêm máy ─► Backend (segment.service.ts) ──POST /predict-segment──► ML (main.py:89)
         ▲                                                                        │
         └── nhãn + xác suất 4 lớp + 7 láng giềng ◄──────────────────────────────┘
    tin cậy ≥ 0,6 → VERIFIED      tin cậy < 0,6 → NEEDS_REVIEW (hàng đợi Duyệt nhãn)
@@ -32,14 +33,14 @@ Nhân viên thêm máy ─► Backend (segment.service.ts) ──POST /predict-s
 **Code, hai đầu của luồng:**
 
 ```python
-# ml-service/app/main.py:88, 98
+# ml-service/app/main.py:89, 99
 @app.post("/predict-segment")  # cổng nhận từ backend
 ...
 proba = registry.model.predict_proba(X[MODEL_A_FEATURES])  # chuẩn hóa -> 7 láng giềng -> tỷ lệ phiếu 4 nhãn
 ```
 
 ```ts
-// backend/src/modules/laptops/segment.service.ts:25, 138
+// backend/src/modules/laptops/segment.service.ts:26, 155
 const DEFAULT_CONFIDENCE_THRESHOLD = 0.6;
 const status = requested ? 'VERIFIED' : prediction!.proba >= threshold ? 'VERIFIED' : 'NEEDS_REVIEW';
 ```
@@ -95,9 +96,9 @@ nhìn, 800 máy còn lại là 'sách giáo khoa'. Học xong, ta bắt mô hìn
 
 | Câu hỏi | Trả lời (đã kiểm chứng) |
 |---|---|
-| Dữ liệu học nằm ở đâu? | `data/processed/catalog_vn.csv`: 1.000 dòng, 23 cột, mỗi dòng một máy, cột cuối `segment` là nhãn. Huấn luyện **đọc CSV, không đọc Excel và không đọc database** (`train.py:46-47`) |
-| Điểm CPU/GPU lấy ở đâu? | Tra từ `cpu_benchmark.csv` (29 dòng) và `gpu_benchmark.csv` (21 dòng) cùng thư mục (`train.py:51-53`) |
-| File nào chia 800/200? | `ml-service/app/lifecycle/train.py:83`, hàm `train_test_split`, seed 42 nên chia giống nhau mọi lần chạy |
+| Dữ liệu học nằm ở đâu? | `data/processed/catalog_vn.csv`: 1.000 dòng, 23 cột, mỗi dòng một máy, cột cuối `segment` là nhãn. Huấn luyện **đọc CSV, không đọc Excel và không đọc database** (`train.py:52-53`) |
+| Điểm CPU/GPU lấy ở đâu? | Tra từ `cpu_benchmark.csv` (29 dòng) và `gpu_benchmark.csv` (21 dòng) cùng thư mục (`train.py:57-59`) |
+| File nào chia 800/200? | `ml-service/app/lifecycle/train.py:89`, hàm `train_test_split`, seed 42 nên chia giống nhau mọi lần chạy |
 | File nào "học"? | `ml-service/app/models/classifier.py:43-51`, hàm `grid_search`, chỉ nhận 800 máy |
 | File nào chấm 200 máy? | `train.py:104-112` |
 | Học xong, mô hình nhớ gì? | Đúng **800 máy sau chuẩn hóa** (ma trận 800 hàng x 11 cột) và nhãn của chúng, cộng trung bình/độ lệch chuẩn của 11 cột. Lưu thành `artifacts/<phiên bản>/model.joblib` (166 KB) |
@@ -107,7 +108,7 @@ mô hình đã học dùng cho các màn dự đoán, kết quả thi 200 máy d
 
 **Hai điều phải nói thẳng khi bị hỏi về dữ liệu:**
 1. **Nhãn `segment` do chương trình sinh dữ liệu tự gán**, không phải do người hay nhà bán lẻ thật gán
-   (`data/generate_catalog.py:431-463`, hàm `assign_segment`; `data/README.md` ghi "dữ liệu tổng hợp có logic").
+   (`data/generate_catalog.py:431-462`, hàm `assign_segment`; `data/README.md` ghi "dữ liệu tổng hợp có logic").
    Hàm này tính điểm GAMING/CREATOR/ULTRABOOK/OFFICE từ chính các cột cấu hình rồi **cộng nhiễu ngẫu nhiên** (độ lệch 0,32).
    Vì vậy macro-F1 0,787 cho biết kNN **khôi phục lại luật gán nhãn có nhiễu** tốt đến đâu, **chưa chứng minh** đúng với
    nhãn của thị trường thật.
@@ -134,7 +135,7 @@ RAM chiếm 49,5% tổng, ppi 29,8%, cân nặng 11,9%.
 | Nguồn | Euclidean | Manhattan |
 |---|---|---|
 | GridSearch trên 800 máy (`metadata.json`) | được chọn | thua |
-| Chạy lại 5 phần trên cả 1.000 máy, k=7, uniform (`ablation.run_ablation`, chạy hôm nay) | 0,7788 ± 0,0321 | 0,7830 ± 0,0501 |
+| Chạy lại 5 phần trên cả 1.000 máy, k=7, uniform (`ablation.run_ablation`, chạy lại ngày 21/10/2026) | 0,7788 ± 0,0321 | 0,7830 ± 0,0501 |
 
 Hai cách chênh 0,004, **nhỏ hơn nhiều so với độ dao động** (±0,03 đến ±0,05), tức **không có cách nào hơn rõ ràng**.
 Vì vậy **không nói** "Euclidean tốt hơn vì Manhattan nhạy ngoại lệ". Nói: "hệ thống thử cả hai, Euclidean được chọn
@@ -148,7 +149,7 @@ trên tập huấn luyện, hai cách cho kết quả tương đương; Euclidea
 học trên 4 phần dữ liệu, kiểm tra trên phần còn lại, lặp 5 lần."
 
 ```python
-# ml-service/app/lifecycle/train.py:83, 96
+# ml-service/app/lifecycle/train.py:89, 96
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, stratify=y, random_state=RANDOM_STATE)  # 800 học / 200 giấu
 search = grid_search(X_train, y_train)   # 64 tổ hợp x 5 phần = 320 lần học (chỉ dùng 800 máy)
 ```
@@ -210,7 +211,7 @@ test_f1_macro = f1_score(y_test, y_pred_test, average="macro")   # F1 từng l�
 | macro-F1 trên 200 máy giữ riêng | **0,787** | `metadata.json` → `test_metrics.f1_macro` |
 | Độ chính xác thường trên 200 máy | 0,85 | `metadata.json` → `report.accuracy` |
 | macro-F1 do GridSearch báo (CV) | 0,794 | hơi lạc quan: là điểm của "người thắng" trong 64 tổ hợp |
-| macro-F1 chạy lại trung thực 5 phần trên 1.000 máy | 0,773 | docs/15 mục 1.7 (`evaluate.py`), **số nên dùng khi báo cáo** |
+| macro-F1 chạy lại trung thực 5 phần trên 1.000 máy | 0,773 | `ml-service/artifacts/evaluation.json` → `model_a.cv_f1_macro_mean` = 0,7729 (`evaluate.py`, chạy 27/09/2026; catalog không đổi từ đó); docs/15 mục 1.7. **Số nên dùng khi báo cáo** |
 | Baseline đoán lớp đông nhất | 0,128 | `dummy_baseline` |
 | Baseline luật if-else | 0,632 | `rule_based_baseline` |
 
@@ -235,8 +236,9 @@ test_f1_macro = f1_score(y_test, y_pred_test, average="macro")   # F1 từng l�
 
 **Lời nói:** "Để biết một thành phần có ích không, ta bỏ nó đi rồi đo lại trên cùng cách kiểm thử."
 
-Kết quả **chạy hôm nay** trên dữ liệu hiện tại (`app/lifecycle/ablation.py::run_ablation`, k=7, uniform, euclidean,
-kiểm thử chéo 5 phần trên 1.000 máy; chạy lại bằng `python -m app.lifecycle.ablation`):
+Kết quả **chạy lại ngày 21/10/2026** trên dữ liệu hiện tại (`app/lifecycle/ablation.py::run_ablation`, k=7, uniform, euclidean,
+kiểm thử chéo 5 phần trên 1.000 máy; khớp từng số với lần chạy trước). Lưu ý: lệnh `python -m app.lifecycle.ablation` còn **ghi thêm `experiments.json`**
+vào thư mục phiên bản đang dùng; chỉ muốn xem số thì gọi hàm `run_ablation` trong Python, không ghi file:
 
 | Biến thể | macro-F1 (trung bình ± độ lệch) |
 |---|---|
@@ -261,10 +263,13 @@ kiểm thử chéo 5 phần trên 1.000 máy; chạy lại bằng `python -m app
 **Lời nói:** "Khi AI không chắc thì không tự quyết. Máy vào hàng đợi, nhân viên chọn nhãn rồi duyệt;
 nhãn đã duyệt thì mô hình không ghi đè lại quyết định của người."
 
-- Ngưỡng 0,6 tương ứng **từ 5/7 phiếu trở lên** (5/7 = 0,714 qua ngưỡng; 4/7 = 0,571 chưa qua), `segment.service.ts:138`.
+- Ngưỡng 0,6 tương ứng **từ 5/7 phiếu trở lên** (5/7 = 0,714 qua ngưỡng; 4/7 = 0,571 chưa qua), `segment.service.ts:155`.
+- Nhãn người đã duyệt hoặc tự chọn **được bảo vệ tự động** (hàm `isHumanDecided`, `segment.service.ts:68-70`): sửa máy mà không chọn lại phân khúc thì giữ nguyên nhãn cũ,
+  mô hình không ghi đè. Ô "khóa nhãn" trước đây đã bỏ (commit 13/10/2026), không cần bật gì thêm.
+- Màn Duyệt nhãn có ô tìm theo tên/SKU/hãng, bộ lọc **Hãng** và **Phân khúc AI gán**, sắp xếp (mặc định tin cậy thấp nhất trước) và phân trang 10/20/50 thẻ (`AdminReviewQueue.tsx:68-73, 169-199, 218-264, 326-341`).
 - Xuất nhãn người đã duyệt ra CSV (nút "Xuất nhãn đã duyệt (CSV)") rồi đưa vào dữ liệu huấn luyện lần sau, khép vòng phản hồi.
 - Huấn luyện chỉ lưu bản **Dự phòng**; bấm **Đưa vào sử dụng** mới đổi `LATEST` (cổng 2 quy tắc ở
-  `models.routes.ts:63`). Lần huấn luyện đầu tiên mới tự ghi `LATEST` (`train.py:182`).
+  `models.routes.ts:67-94`). Lần huấn luyện đầu tiên mới tự ghi `LATEST` (`train.py:189-192`).
 
 ---
 
@@ -297,8 +302,9 @@ nhãn đã duyệt thì mô hình không ghi đè lại quyết định của ng
 3. **Xóa máy thử** sau khi demo (icon thùng rác ở cuối dòng đó). Demo này ghi dữ liệu thật vào DB nên bắt buộc dọn.
 
 **Demo 4: hàng đợi Duyệt nhãn**
-Menu **Dữ liệu → Duyệt nhãn** (huy hiệu số 6). Mỗi thẻ có phân bố xác suất, ô chọn phân khúc, checkbox
-nút **Duyệt**; góc trên có nút **Xuất nhãn đã duyệt (CSV)**.
+Menu **Dữ liệu → Duyệt nhãn** (huy hiệu số 6). Mỗi thẻ có thanh phân bố xác suất kèm nhãn **Cần xác minh**, nút **Chi tiết**, ô chọn phân khúc và
+nút **Duyệt** (không còn ô khóa nhãn). Phía trên danh sách có ô tìm kiếm, bộ lọc **Hãng**, **Phân khúc AI gán**, ô sắp xếp, nút **Xóa lọc**;
+góc trên có nút **Xuất nhãn đã duyệt (CSV)**.
 **Nguồn dữ liệu:** 6 thẻ là 6 máy mà mô hình đang dùng **thật sự** đoán với độ tin cậy dưới ngưỡng 60%, do script
 `backend/scripts/seedReviewQueue.ts` quét 1.000 máy rồi đưa vào hàng đợi (xác suất, phân bố và phiên bản mô hình lấy thẳng từ ML,
 cột `predictedBy` = `clf-2026.09.27-160831`). Script chỉ chọn máy **chưa nằm trong tập huấn luyện** (láng giềng gần nhất cách > 0),
@@ -340,7 +346,7 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 
 **H7. Khi AI không chắc thì sao?**
 - Trả lời: độ tin cậy dưới 0,6 thì NEEDS_REVIEW, người xác nhận, nhãn đã duyệt được bảo vệ khỏi mô hình.
-- Bằng chứng: `segment.service.ts:138`; Demo 2 (Helios 0051, 43%).
+- Bằng chứng: `segment.service.ts:155`; Demo 2 (Helios 0051, 43%).
 
 **H8. Điểm yếu lớn nhất?**
 - Trả lời: CREATOR hay bị nhầm thành GAMING (14/24 trên tập giữ riêng; 49/120 trên kiểm thử chéo).
@@ -349,26 +355,27 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 **H9. Dữ liệu lấy ở đâu? Nhãn do ai gán?**
 - Trả lời: 1.000 máy trong `data/processed/catalog_vn.csv`, do `data/generate_catalog.py` sinh theo ràng buộc thực tế
   (chỉ ghép CPU–GPU có trên thị trường, giá theo cấu hình). Nhãn phân khúc được gán bằng công thức điểm có cộng nhiễu.
-- Bằng chứng: `data/README.md`; `generate_catalog.py:431-463`; Phần 2 mục D0.1.
+- Bằng chứng: `data/README.md`; `generate_catalog.py:431-462`; Phần 2 mục D0.1.
 - Hạn chế nói thẳng: đây là **dữ liệu tổng hợp**; 0,787 là khả năng khôi phục luật gán nhãn có nhiễu, chưa kiểm chứng trên
   nhãn thị trường thật. Hướng khắc phục: thay bằng catalog thu thập thật và để hai người gán nhãn độc lập (tính Cohen's kappa).
 
 **H10. "Học 800 máy, thử 200 máy" là làm thế nào, sao không chấm trên chính 800 máy?**
 - Trả lời: kNN học bằng cách ghi nhớ 800 máy đã chuẩn hóa. 200 máy giữ riêng không được nhìn trong lúc học, dùng làm "đề thi".
   Chấm trên chính 800 máy thì mỗi máy tìm thấy chính nó nên điểm cao giả.
-- Bằng chứng: `train.py:83` (chia), `classifier.py:50` (học), `train.py:104-112` (thi); `knn._fit_X.shape = (800, 11)`.
+- Bằng chứng: `train.py:89` (chia), `classifier.py:50` (học), `train.py:104-112` (thi); `knn._fit_X.shape = (800, 11)`.
 - Ví dụ: Helios 0051 thuộc 200 máy giữ riêng; TUF Gaming 0001 thuộc 800 máy học (Phần 2 mục D0.5, D5).
 
 **H11. Nếu thay ngưỡng 0,6 bằng 0,7 thì chuyện gì xảy ra?**
 - Trả lời: ngưỡng được đọc từ cấu hình mỗi lần gán nhãn nên áp dụng ngay cho máy mới, không áp dụng ngược cho máy đã có nhãn.
   Với k = 7, xác suất chỉ là bội số của 1/7 nên 0,6 và 0,7 cho kết quả giống nhau (đều cần ít nhất 5/7 phiếu).
-- Bằng chứng: `segment.service.ts:52-56, 135, 138`; `labels.routes.ts:24`; Phần 2 mục D7b.
-- Hạn chế nói thẳng: trang Duyệt nhãn (`AdminReviewQueue.tsx:120`) và cảnh báo `LOW_CONFIDENCE_RATE` (`alertScan.ts:139`) vẫn cố định 0,6.
+- Bằng chứng: `segment.service.ts:57-61, 152, 155`; `labels.routes.ts:24`; Phần 2 mục D7b.
+- Hạn chế nói thẳng: trang Duyệt nhãn (`AdminReviewQueue.tsx:288`) và cảnh báo `LOW_CONFIDENCE_RATE` (`alertScan.ts:139`) vẫn cố định 0,6.
 
 **H12. Kiểm thử chéo (CV) là gì, khác gì thi cuối 200 máy?**
 - Trả lời: CV chia 800 máy học thành 5 phần, lần lượt lấy 1 phần làm đề thi, rồi lấy điểm trung bình; dùng để chọn tham số.
   200 máy giữ riêng chỉ dùng một lần ở cuối để báo cáo.
-- Bằng chứng: `classifier.py:46`; 5 điểm 0,7714 / 0,8409 / 0,7703 / 0,8542 / 0,7321, trung bình 0,7938 (Phần 2 mục D8, D9).
+- Bằng chứng: `classifier.py:46`; 5 điểm 0,7714 / 0,8409 / 0,7703 / 0,8542 / 0,7321, trung bình 0,7938 (Phần 2 mục D8, D9). 5 điểm này lưu ở `cv_fold_scores` trong `metadata.json` từ các phiên bản 13/10/2026
+  (vd `clf-2026.10.13-080114`, cùng dữ liệu, seed, tham số); bản đang dùng 27/09 chưa lưu trường này.
 
 **H13. Vì sao chia 80/20, sao không phải 70/30 hay 90/10?**
 - Trả lời: 80/20 là tỷ lệ chuẩn. Chúng em đã chạy thử các tỷ lệ 10/90 đến 40/60, mỗi tỷ lệ 40 lần chia: điểm trung bình gần như không đổi (0,775 đến 0,778); khác nhau ở độ dao động của con số chấm.
@@ -379,7 +386,7 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 **H14. Kết quả học 800 máy và thi 200 máy được dùng ở những màn hình nào?**
 - Trả lời: mô hình đã học (`model.joblib`) dùng cho AI gợi ý phân khúc, Lưu laptop, Chi tiết, Duyệt nhãn và Wizard (khi khách chưa chọn phân khúc rõ). Kết quả thi 200 máy (`metadata.json`) vào trang Quản lý mô hình
   (macro-F1, đường cơ sở, đường cong k, ma trận nhầm lẫn) và cổng "Đưa vào sử dụng".
-- Bằng chứng: Phần 2 mục D0.9 (bảng 1 và bảng 2); `models.routes.ts:35-110`; `AdminModels.tsx:220-275`; `main.py:40, 99, 146`.
+- Bằng chứng: Phần 2 mục D0.9 (bảng 1 và bảng 2); `models.routes.ts:35-115`; `AdminModels.tsx:241-650` (cửa sổ chi tiết phiên bản); `main.py:40, 99, 146`.
 
 ---
 
@@ -392,7 +399,7 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 - [ ] Nêu được ba số của macro-F1 (0,787 test; 0,794 GridSearch; 0,773 chạy lại) và biết khi nào dùng số nào.
 - [ ] Làm trôi chảy Demo 1 và Demo 2, kết thúc bằng nút **Hủy**.
 - [ ] Biết nói "chưa đo" với những gì chưa đo (so với Random Forest, xếp hạng 11 đặc trưng).
-- [ ] Chỉ được file nào chia 800/200 (`train.py:83`), file nào học (`classifier.py:50`), file nào dữ liệu (`catalog_vn.csv`).
+- [ ] Chỉ được file nào chia 800/200 (`train.py:89`), file nào học (`classifier.py:50`), file nào dữ liệu (`catalog_vn.csv`).
 - [ ] Nói thẳng được "nhãn là dữ liệu tổng hợp" mà không bị lúng túng (mục 3b, H9).
 - [ ] Không nói "tập test đóng băng" (mục D0.7).
 - [ ] Giải thích được vì sao 80/20 kèm 2 con số: điểm trung bình gần như không đổi, độ dao động ±0,03 ở 200 máy (mục D0.8).
@@ -409,7 +416,7 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 > Mỗi mục có 4 khối: **(a) Trên giao diện** bấm gì, thấy gì · **(b) Code** từng dòng, câu mẫu "A gọi B" ·
 > **(c) Tính từng bước** bằng số thật · **(d) Tổng kết 30 giây**.
 > Số liệu lấy bằng cách chạy chính `model.joblib` đang dùng (`clf-2026.09.27-160831`) trên `data/processed/catalog_vn.csv`,
-> và đã so khớp với giao diện ngày 10/10/2026. Máy ví dụ xuyên suốt: **Acer Predator Helios 0051** (nhãn thật CREATOR,
+> và đã so khớp với giao diện ngày 10/10/2026 (z-score, tổng hiệu², 43% của Helios 0051 khớp lại với ảnh chụp 21/10/2026 `phase2_04_chi_tiet_buoc_tinh.png`). Máy ví dụ xuyên suốt: **Acer Predator Helios 0051** (nhãn thật CREATOR,
 > thuộc 200 máy giữ riêng nên mô hình chưa từng "thấy").
 
 **Bản đồ cả chuyến đi của một lần bấm nút**
@@ -418,19 +425,19 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 [D0] NGOẠI TUYẾN, TRƯỚC ĐÓ  generate_catalog.py -> catalog_vn.csv (1.000 máy) -> train.py chia 800 học / 200 thử
         │                    -> kNN ghi nhớ 800 máy -> model.joblib       (ML nạp file này khi khởi động)
         ▼
-[D1] Trình duyệt  SegmentSuggester.tsx:73   api.post('/laptops/predict-segment')
+[D1] Trình duyệt  SegmentSuggester.tsx:54   api.post('/laptops/predict-segment')
         │
-[D2] Backend      laptops.routes.ts:258     -> predictSegment()  segment.service.ts:59
+[D2] Backend      laptops.routes.ts:258     -> predictSegment()  segment.service.ts:73
         │         tra điểm CPU/GPU, tính ppi, gói 11 đặc trưng, mlClient.post('/predict-segment')
         │
-[D3] ML           main.py:88 predict_segment()
+[D3] ML           main.py:89 predict_segment()
         │           [D4] chuẩn hóa: log2 + z-score  (features.py:187)
         │           [D5] đo khoảng cách tới 800 máy, lấy 7 máy gần nhất
         │           [D6] đếm phiếu -> xác suất, chọn nhãn
         │
 [D2] Backend      trả JSON cho trình duyệt -> hiện "Dự đoán ... %", 7 khoảng cách
         │
-[D7] Khi bấm Lưu  applySegmentLabel()  segment.service.ts:106 -> so ngưỡng 0,6 -> VERIFIED / NEEDS_REVIEW
+[D7] Khi bấm Lưu  applySegmentLabel()  segment.service.ts:123 -> so ngưỡng 0,6 -> VERIFIED / NEEDS_REVIEW
 ```
 
 Những thứ dùng ở D4–D6 (trung bình, độ lệch chuẩn, 800 máy, k = 7) đều được **tạo ra lúc huấn luyện** (mục D8–D10).
@@ -456,9 +463,9 @@ data/generate_catalog.py  ──ghi──►  data/raw/catalog_vn_raw.xlsx      
 ```
 
 - **Không có catalog thật được thu thập.** `generate_catalog.py` sinh máy theo ràng buộc thực tế (chỉ ghép CPU–GPU có trên
-  thị trường, giá là hàm của cấu hình x thương hiệu x nhiễu, 35% máy đang giảm giá). Dòng `source_url` trong CSV là
+  thị trường, giá là hàm của cấu hình x thương hiệu x nhiễu, khoảng 37% máy đang giảm giá: 373/1.000 dòng có `original_price_vnd` lớn hơn giá bán). Dòng `source_url` trong CSV là
   `https://example-retailer.vn/mock`. Mô tả đầy đủ: `data/README.md`.
-- **Nhãn `segment` được gán bằng công thức có nhiễu**, `generate_catalog.py:431-463`:
+- **Nhãn `segment` được gán bằng công thức có nhiễu**, `generate_catalog.py:431-462`:
 
 ```python
 gaming  = 2.8 * gpu_n + 0.8 * cpu_n + 1.0 * (refresh_hz >= 144) + 0.6 * dedicated - 0.6 * (weight_kg < 1.6)
@@ -468,7 +475,8 @@ noisy = {k: v + np.random.normal(0, 0.32) for k, v in scores.items()}           
 return max(noisy, key=noisy.get)                                                  # nhãn = lớp có điểm cao nhất sau nhiễu
 ```
 
-  Công thức dùng **chính các cột cấu hình** mà mô hình cũng nhìn thấy; phần nhiễu làm cho các phân khúc chồng lấn tự nhiên
+  Công thức dùng **chính các cột cấu hình** mà mô hình cũng nhìn thấy (một ngoại lệ: điểm OFFICE có số hạng `price_vnd < 18 triệu`, trong khi Mô hình A không nhận giá, quyết định D-04,
+  nên một phần nhãn OFFICE mô hình không thể khôi phục hoàn toàn); phần nhiễu làm cho các phân khúc chồng lấn tự nhiên
   (GAMING và CREATOR hay lẫn nhau). Hệ quả khi trình bày: **điểm 0,787 đo khả năng khôi phục luật gán nhãn có nhiễu, chưa phải
   độ đúng trên nhãn thị trường thật.** Docs/01 (quyết định D-02) từng dự định dùng nhãn thật của nhà bán lẻ; hiện nhóm đang dùng
   dữ liệu tổng hợp và `data/README.md` ghi rõ điều này.
@@ -482,15 +490,15 @@ return max(noisy, key=noisy.get)                                                
 
 - Dòng lệnh: `python -m app.lifecycle.train` (chạy từ thư mục `ml-service`); hoặc
 - Giao diện: **Trí tuệ → Quản lý mô hình → Huấn luyện mô hình mới** → backend `models.routes.ts:35`
-  → ML `main.py:218` (`/train`) → `train_module.run_training()`. Kết quả luôn là bản **Dự phòng**, không đổi mô hình đang dùng.
+  → ML `main.py:222` (`/train`) → `train_module.run_training()`. Kết quả luôn là bản **Dự phòng**, không đổi mô hình đang dùng.
   **Khi demo đừng bấm nút này** (mất thời gian và tạo thêm một phiên bản).
 
 ### D0.3 Từng bước `run_training` (`ml-service/app/lifecycle/train.py`)
 
 | # | Dòng | Việc | Dữ liệu vào → ra |
 |---|---|---|---|
-| 1 | 76 `load_dataset()` (định nghĩa dòng 35-54) | đọc CSV, kiểm định dạng, tra điểm CPU/GPU, tính ppi, điền ô thiếu | 1.000 dòng thô → bảng 1.000 máy có 11 cột số + `segment` |
-| 2 | 83 `train_test_split(...)` | **chia 800 học / 200 thử** | 1.000 → `X_train` (800), `X_test` (200) |
+| 1 | 82 `load_dataset()` (định nghĩa dòng 41-62) | đọc CSV, kiểm định dạng, tra điểm CPU/GPU, tính ppi, điền ô thiếu | 1.000 dòng thô → bảng 1.000 máy có 11 cột số + `segment` |
+| 2 | 89-91 `train_test_split(...)` | **chia 800 học / 200 thử** | 1.000 → `X_train` (800), `X_test` (200) |
 | 3 | 96 `grid_search(X_train, y_train)` (`classifier.py:43`) | chọn tham số, chấm trên chính 800 máy | 800 máy → bộ tham số tốt nhất và mô hình đã học |
 | 4 | 104 `best_pipe.predict(X_test[...])` | **thử 200 máy chưa từng thấy** | 200 máy (bỏ nhãn) → 200 nhãn đoán |
 | 5 | 110-112 | so nhãn đoán với nhãn thật của 200 máy | → macro-F1, ma trận nhầm lẫn |
@@ -525,7 +533,7 @@ Ví dụ **Acer Predator Helios 0051**, thuộc 200 máy giữ riêng (kiểm tr
 
 Làm như vậy với cả 200 máy rồi đếm ra ma trận nhầm lẫn và macro-F1 0,7866.
 **Nói thẳng:** hai đoạn code xử lý hòa phiếu khác nhau. `predict()` dùng lúc chấm điểm chọn CREATOR cho Helios,
-còn `main.py:111` (API, giao diện) hiện **Mỏng nhẹ**. Chỉ xảy ra khi hòa phiếu và không đổi điểm chung nhiều, nhưng nếu
+còn `main.py:113` (API, giao diện) hiện **Mỏng nhẹ**. Chỉ xảy ra khi hòa phiếu và không đổi điểm chung nhiều, nhưng nếu
 hội đồng thấy Helios hiện "Mỏng nhẹ" trong khi bạn nói mô hình đoán đúng thì đây là lý do.
 
 ### D0.6 Vì sao phải giữ riêng 200 máy
@@ -544,14 +552,14 @@ cao giả (như Demo 1 với TUF Gaming 0001). 200 máy giữ riêng đóng vai 
 ### D0.7 Tập kiểm tra: không có "golden test"
 
 Hệ thống **không** có tập test đóng băng và không có file `golden_test.csv`. Mỗi lần huấn luyện tự chia 800/200 bằng `random_state=42`
-(`train.py:83`); 200 máy giữ riêng này cố định miễn là `catalog_vn.csv` không đổi.
-- Cổng khi bấm "Đưa vào sử dụng" (`models.routes.ts:63-86`) so `test.f1_macro` đã lưu của hai phiên bản, mỗi con số
+(`train.py:89`); 200 máy giữ riêng này cố định miễn là `catalog_vn.csv` không đổi.
+- Cổng khi bấm "Đưa vào sử dụng" (`models.routes.ts:67-94`) so `test.f1_macro` đã lưu của hai phiên bản, mỗi con số
   chấm trên 200 máy giữ riêng **của lần huấn luyện đó**.
 - **Khi trình bày:** không nói "tập test đóng băng". Nói "200 máy giữ riêng cố định bằng seed 42".
 
 ### D0.8 Vì sao chia 80/20?
 
-**Nói thẳng:** 80/20 là tỷ lệ phổ biến được chọn ở khâu thiết kế (docs/04 mục 3; `train.py:83`, `test_size=0.2`), **không** phải kết quả của một thí nghiệm
+**Nói thẳng:** 80/20 là tỷ lệ phổ biến được chọn ở khâu thiết kế (docs/04 mục 3; `train.py:89`, `test_size=0.2`), **không** phải kết quả của một thí nghiệm
 chọn tỷ lệ. Để biết lựa chọn có hợp lý không, mình chạy thí nghiệm kiểm tra bằng `python -m app.lifecycle.split_ratio` (chỉ đọc, từ thư mục `ml-service`):
 giữ cố định bộ tham số đang dùng (k = 7, uniform, euclidean), chia ngẫu nhiên có giữ tỷ lệ phân khúc **40 lần** cho mỗi tỷ lệ, huấn luyện lại trên phần học
 rồi chấm trên phần thi.
@@ -587,7 +595,7 @@ catalog_vn.csv ─► train.py ─┬─ học 800 máy ─► model.joblib ─�
                             │                                   └─► Wizard khi khách không chọn phân khúc rõ (/infer-segment)
                             └─ thử 200 máy ─► metadata.json ─► backend POST /models/train ─► bảng ModelVersion
                                                                   ├─► Trí tuệ → Quản lý mô hình (bảng và "Xem chi tiết")
-                                                                  └─► cổng "Đưa vào sử dụng" (models.routes.ts:65-110)
+                                                                  └─► cổng "Đưa vào sử dụng" (models.routes.ts:67-115)
 ```
 
 **Bảng 1. Đầu ra** (phiên bản đang dùng `clf-2026.09.27-160831`; thư mục `ml-service/artifacts/<phiên bản>/`)
@@ -596,20 +604,20 @@ catalog_vn.csv ─► train.py ─┬─ học 800 máy ─► model.joblib ─�
 |---|---|---|---|
 | Mô hình đã học: 800 dòng chuẩn hóa + nhãn, trung bình/độ lệch chuẩn, tham số kNN | `train.py:129` | `model.joblib` (166 KB) | `knn._fit_X` = (800, 11) |
 | Tham số tốt nhất `best_params` | `train.py:97-98` (kết quả `grid_search`) | `metadata.json` | k = 7, uniform, euclidean |
-| Điểm kiểm thử chéo trên 800 máy (`cv_f1_macro_mean`, `cv_f1_macro_std`) | `train.py:96` | `metadata.json` | 0,7938 ± 0,0463 |
+| Điểm kiểm thử chéo trên 800 máy (`cv_f1_macro_mean`, `cv_f1_macro_std`; từ 13/10/2026 thêm `cv_fold_scores`, 5 điểm từng phần) | `train.py:96, 141-144` | `metadata.json` | 0,7938 ± 0,0463 |
 | Đường cong chọn k (`k_curve`, 16 điểm) | `train.py:123` | `metadata.json` + `k_curve.png` | k = 7 cao nhất, 0,7938 |
 | **Kết quả thi 200 máy** (`test_metrics`): `f1_macro`, `report` (precision/recall/F1 từng phân khúc, accuracy), `confusion_matrix`, `labels` | `train.py:104-112` | `metadata.json` + `confusion_matrix.png` | 0,7866; recall CREATOR 0,375 |
-| Hai mốc so sánh `baseline`, chấm trên cùng 200 máy | `train.py:115-120` | `metadata.json` | 0,128 và 0,632 |
+| Hai mốc so sánh `baseline`, chấm trên cùng 200 máy (từ 13/10/2026 thêm `rule_confusion_matrix`, ma trận của luật if-else) | `train.py:115-120, 146-151` | `metadata.json` | 0,128 và 0,632 |
 | Thông tin kèm: `version`, `trained_at`, `dataset_hash`, `n_samples`, `class_counts`, `feature_list` | `train.py` (bước 8) | `metadata.json` | 1000 máy, 11 đặc trưng |
-| Tên bản đang dùng | `train.py:182` (chỉ lần đầu); sau đó là nút "Đưa vào sử dụng" | `artifacts/LATEST` | `clf-2026.09.27-160831` |
+| Tên bản đang dùng | `train.py:189-192` (chỉ lần đầu); sau đó là nút "Đưa vào sử dụng" | `artifacts/LATEST` | `clf-2026.09.27-160831` |
 
 **Bảng 2. Nơi dùng trên giao diện và cách kiểm tra**
 
 | Đầu ra | Màn hình dùng | Dùng để làm gì | Cách tự kiểm tra |
 |---|---|---|---|
 | `model.joblib` (kết quả của việc **học 800 máy**) | Dữ liệu → Laptop: nút **AI gợi ý phân khúc** và khi bấm **Lưu**; cửa sổ **Chi tiết**; trang **Duyệt nhãn** (nút Chi tiết); Wizard khi khách không chọn phân khúc rõ, ví dụ "Chưa rõ" (`recommend.service.ts:134` gọi ML `/infer-segment`, `main.py:146`) | dự đoán phân khúc và 7 láng giềng cho máy mới | Cửa sổ Chi tiết ghi "800 máy đã ghi nhớ" (chính là số dòng của `model.joblib`); `GET :8001/health` trả `clfVersion` đang nạp |
-| `test_metrics`, `baseline`, `k_curve`, `cv` (kết quả của việc **thử 200 máy** và chọn tham số) | Trí tuệ → **Quản lý mô hình**. Backend lưu vào bảng `ModelVersion` khi huấn luyện qua `POST /models/train` (`models.routes.ts:35-60`: params, cv, test, baseline, k_curve, datasetHash, nSamples). Cột "macro-F1 (test)" = `test.f1_macro`, cột "Số mẫu" = `n_samples`. **Xem chi tiết** hiện 4 khối: so với đường cơ sở (78,7% / 12,8% / 63,2%), đường cong chọn k có vạch "k đã chọn", precision/recall/F1 từng phân khúc, ma trận nhầm lẫn (`AdminModels.tsx:220-275`) | cho người quản trị xem mô hình tốt đến đâu và yếu ở đâu trước khi quyết định dùng | Mở `metadata.json`, đối chiếu từng con số với màn hình (78,7% ↔ 0,7866; hàng CREATOR của ma trận 9/14/1/0) |
-| `test_metrics.f1_macro` và `report` | Nút **Đưa vào sử dụng** (`models.routes.ts:65-110`) | cổng 2 quy tắc: macro-F1 không thấp hơn bản đang dùng quá 0,02, và F1 của mọi phân khúc không dưới 0,5 | CREATOR hiện F1 = 0,5000, **đúng bằng ngưỡng** nên vừa đủ qua; chỉ cần thấp hơn một chút là bị từ chối |
+| `test_metrics`, `baseline`, `k_curve`, `cv` (kết quả của việc **thử 200 máy** và chọn tham số) | Trí tuệ → **Quản lý mô hình**. Backend lưu vào bảng `ModelVersion` khi huấn luyện qua `POST /models/train` (`models.routes.ts:35-61`: params, cv kèm fold_scores, test, baseline, k_curve, datasetHash, nSamples). Cột "macro-F1 (test)" = `test.f1_macro`, cột "Số mẫu" = `n_samples`. **Xem chi tiết** mở cửa sổ "Chi tiết phiên bản …": Tóm tắt (CV so với test), mục 1 đường cong chọn k có vạch "k đã chọn" (kèm "Cách tính CV"), mục 2 ma trận nhầm lẫn có cộng hàng/cột và precision/recall/F1 từng phân khúc, mục 3 so với đường cơ sở (78,7% / 12,8% / 63,2%, nút "Xem cách tính") (`AdminModels.tsx:241-650`) | cho người quản trị xem mô hình tốt đến đâu và yếu ở đâu trước khi quyết định dùng | Mở `metadata.json`, đối chiếu từng con số với màn hình (78,7% ↔ 0,7866; hàng CREATOR của ma trận 9/14/1/0) |
+| `test_metrics.f1_macro` và `report` | Nút **Đưa vào sử dụng** (`models.routes.ts:67-115`; hai quy tắc ở dòng 76-94) | cổng 2 quy tắc: macro-F1 không thấp hơn bản đang dùng quá 0,02, và F1 của mọi phân khúc không dưới 0,5 | CREATOR hiện F1 = 0,5000, **đúng bằng ngưỡng** nên vừa đủ qua; chỉ cần thấp hơn một chút là bị từ chối |
 | `k_curve.png`, `confusion_matrix.png` | **Không màn hình nào của app hiển thị** (app tự vẽ lại từ `metadata.json`) | dùng đưa vào slide, báo cáo | mở file trong `artifacts/<phiên bản>/` |
 
 **Điểm cần nhớ:** màn "Quản lý mô hình" đọc số liệu **thử 200 máy** từ cơ sở dữ liệu, còn dự đoán phân khúc ở các màn khác dùng **mô hình đã học 800 máy** do ML nạp vào RAM.
@@ -617,16 +625,16 @@ Hai luồng này tách rời: sửa bảng `ModelVersion` không làm đổi mô
 
 **Kịch bản kiểm tra trên giao diện (không ghi dữ liệu):**
 1. Trí tuệ → Quản lý mô hình → dòng **Đang sử dụng**: macro-F1 (test) 78,7%, Số mẫu 1000.
-2. Bấm **Xem chi tiết** → nhìn bảng đường cơ sở (78,7% / 12,8% / 63,2%) và recall CREATOR 37,5%. Ba số đầu chính là `test_f1_macro`, `dummy_f1`, `rule_f1` chấm trên 200 máy.
+2. Bấm **Xem chi tiết** → kéo xuống mục **3. So với đường cơ sở** (78,7% / 12,8% / 63,2%) và mục **2** (bảng Precision/Recall/F1: recall CREATOR 37,5%). Ba số đầu chính là `test_f1_macro`, `dummy_f1`, `rule_f1` chấm trên 200 máy.
 3. Mở `ml-service/artifacts/clf-2026.09.27-160831/metadata.json`, tìm `test_metrics` và `baseline` để thấy cùng các con số.
 4. Dữ liệu → Laptop → máy `Predator Helios 0051` (thuộc 200 máy thi) → AI gợi ý → Chi tiết: thấy mô hình **học** (800 máy) đoán máy **thi** (chưa từng thấy) ra sao; ô tương ứng trong ma trận nhầm lẫn
    của trang Quản lý mô hình được đếm từ chính các lần đoán như thế này.
 
 ### D0.10 Tổng kết 30 giây
 
-- **Một câu:** dữ liệu là 1.000 máy tổng hợp trong `catalog_vn.csv`; `train.py:83` chia 800 để học, 200 để thử; "học" của kNN là ghi nhớ
+- **Một câu:** dữ liệu là 1.000 máy tổng hợp trong `catalog_vn.csv`; `train.py:89` chia 800 để học, 200 để thử; "học" của kNN là ghi nhớ
   800 máy đã chuẩn hóa vào `model.joblib`, rồi chấm trên 200 máy chưa thấy.
-- **Luồng:** `generate_catalog.py` → `catalog_vn.csv` → `load_dataset` (`train.py:35`) → `train_test_split` (`:83`)
+- **Luồng:** `generate_catalog.py` → `catalog_vn.csv` → `load_dataset` (`train.py:41`) → `train_test_split` (`:89`)
   → `grid_search` (`classifier.py:43`) → `predict` 200 máy (`:104`) → `model.joblib` (`:129`).
 - **Cách đọc:** chia dữ liệu và seed là cấu hình; "học" do scikit-learn làm, không có hàm học tự viết; điểm cuối ở `metadata.json`.
 - **Lưu ý:** nhãn là dữ liệu tổng hợp; tập kiểm tra là 200 máy giữ riêng cố định bằng seed 42 (D0.7).
@@ -651,14 +659,14 @@ Nút này **chỉ xem trước, không lưu** (bấm Hủy là không có gì th
 **(b) Code** — `frontend/src/components/admin/SegmentSuggester.tsx`
 
 ```tsx
-// dòng 62-67: kiểm tra đủ dữ liệu trước khi gọi
+// dòng 44-50: kiểm tra đủ dữ liệu trước khi gọi
 const requiredBase = ['cpuId', 'gpuId', 'ramGb', 'ssdGb', 'screenInch', 'weightKg'];
 ...
 if (missingBase.length || missingResolution) {
   message.warning('Hãy nhập đủ CPU, GPU, RAM, SSD, màn hình, độ phân giải và trọng lượng trước.');
   return;
 }
-// dòng 48-59: gửi thông số trong form sang backend
+// dòng 54-66: gửi thông số trong form sang backend
 const r = await api.post('/laptops/predict-segment', {
   cpuId: v.cpuId, gpuId: v.gpuId,          // chỉ gửi MÃ CPU/GPU, chưa phải điểm
   ramGb: v.ramGb, ssdGb: v.ssdGb, screenInch: v.screenInch, resWidth, resHeight,
@@ -667,23 +675,23 @@ const r = await api.post('/laptops/predict-segment', {
   weightKg: v.weightKg,
   batteryWh: v.batteryWh ?? 55,            // bỏ trống -> 55 Wh
 });
-// dòng 89-90: ô Phân khúc đang trống thì điền sẵn nhãn AI, đã chọn rồi thì không ghi đè
+// dòng 70-71: ô Phân khúc đang trống thì điền sẵn nhãn AI, đã chọn rồi thì không ghi đè
 if (!form.getFieldValue('segment')) form.setFieldValue('segment', p.label);
 ```
 
 - **[CẤU TRÚC]** `api.post(đường dẫn, dữ liệu)`; khối `try / catch / finally`.
 - **[DỮ LIỆU/CẤU HÌNH]** danh sách ô bắt buộc; giá trị mặc định 60 Hz, 55 Wh.
-- Dòng 62-63 giải thích Demo 2: ô Phân khúc của Helios đã có "Đồ họa – Kỹ thuật" nên không bị ghi đè, và giao diện báo
+- Dòng 70-71 giải thích Demo 2: ô Phân khúc của Helios đã có "Đồ họa – Kỹ thuật" nên không bị ghi đè, và giao diện báo
   "Bạn đang chọn phân khúc khác với AI".
 
-**Câu mẫu:** *"Hàm `suggest` trong `SegmentSuggester.tsx` (dòng 50, lời gọi ở dòng 73) gọi sang backend `/laptops/predict-segment` để **lấy
+**Câu mẫu:** *"Hàm `suggest` trong `SegmentSuggester.tsx` (dòng 31, lời gọi ở dòng 54) gọi sang backend `/laptops/predict-segment` để **lấy
 phân khúc dự đoán**. Nó gửi **mã CPU/GPU và 9 thông số trong form**, nhận về **nhãn, xác suất 4 lớp và 7 láng giềng**."*
 
 ---
 
 ## D2. Backend: `predictSegment` gói 11 đặc trưng
 
-**(a) Trên giao diện.** Không thấy trực tiếp; nếu CPU/GPU đã chọn không còn trong bảng benchmark, giao diện hiện thông báo "Không tìm thấy CPU/GPU đã chọn…" (dòng 66-72).
+**(a) Trên giao diện.** Không thấy trực tiếp; nếu CPU/GPU đã chọn không còn trong bảng benchmark, giao diện hiện thông báo "Không tìm thấy CPU/GPU đã chọn…" (`segment.service.ts:80-86`).
 
 **(b) Code** — `backend/src/modules/laptops/laptops.routes.ts:258-260` nhận yêu cầu, chỉ cho STAFF/ADMIN:
 
@@ -692,27 +700,27 @@ laptopsRouter.post('/predict-segment', requireAuth, requireRole('STAFF', 'ADMIN'
   res.json({ success: true, data: await predictSegment(req.body) });   // chỉ dự đoán, không lưu
 ```
 
-`backend/src/modules/laptops/segment.service.ts:59-100`:
+`backend/src/modules/laptops/segment.service.ts:73-117`:
 
 ```ts
-const [cpu, gpu] = await Promise.all([                       // 61-64: tra BẢNG BENCHMARK lấy điểm
+const [cpu, gpu] = await Promise.all([                       // 75-78: tra BẢNG BENCHMARK lấy điểm
   prisma.cpuBenchmark.findUnique({ where: { id: f.cpuId } }),
   prisma.gpuBenchmark.findUnique({ where: { id: f.gpuId } }),
 ]);
-if (!cpu || !gpu) { throw new AppError(404, 'BENCHMARK_NOT_FOUND', ...) }   // 66-72
-const r = await mlClient.post('/predict-segment', {          // 74: khớp @app.post("/predict-segment") bên main.py
+if (!cpu || !gpu) { throw new AppError(404, 'BENCHMARK_NOT_FOUND', ...) }   // 80-86
+const r = await mlClient.post('/predict-segment', {          // 88: khớp @app.post("/predict-segment") bên main.py
   items: [{
-    cpu_score: cpu.score, gpu_score: gpu.score,              // 77-78: điểm thang 0-100
-    gpu_dedicated: gpu.dedicated ? 1 : 0,                    // 79: card rời -> 1
+    cpu_score: cpu.score, gpu_score: gpu.score,              // 91-92: điểm thang 0-100
+    gpu_dedicated: gpu.dedicated ? 1 : 0,                    // 93: card rời -> 1
     ram_gb: f.ramGb, ssd_gb: f.ssdGb, screen_inch: f.screenInch,
-    ppi: computePpi(f.resWidth, f.resHeight, f.screenInch),  // 83: mật độ điểm ảnh (Pytago)
+    ppi: computePpi(f.resWidth, f.resHeight, f.screenInch),  // 97: mật độ điểm ảnh (Pytago)
     refresh_hz: f.refreshHz ?? 60,
     srgb_100: f.srgb100 ? 1 : 0,
     weight_kg: f.weightKg,
     battery_wh: f.batteryWh ?? 55,
   }],
 });
-const item = r.data.items[0];                                // 92: gửi 1 máy nên lấy phần tử đầu
+const item = r.data.items[0];                                // 106: gửi 1 máy nên lấy phần tử đầu
 ```
 
 **(c) Tính từng bước: ppi của Helios 0051** (`laptops.service.ts:10-11`: `Math.sqrt(w² + h²) / inch`)
@@ -736,7 +744,7 @@ Bảng 11 đặc trưng backend gửi đi cho Helios 0051:
 (`features.py:147-149`). Hai cách điền khác nhau; ảnh hưởng nhỏ vì pin chỉ là 1 trong 11 cột.
 
 **(d) Tổng kết 30 giây.** Backend đổi mã CPU/GPU thành điểm, tính ppi, gói đủ 11 đặc trưng rồi gọi ML.
-`SegmentSuggester.tsx:73 -> laptops.routes.ts:258 -> segment.service.ts:74 -> main.py:88`.
+`SegmentSuggester.tsx:54 -> laptops.routes.ts:258 -> segment.service.ts:88 -> main.py:89`.
 
 ---
 
@@ -744,26 +752,27 @@ Bảng 11 đặc trưng backend gửi đi cho Helios 0051:
 
 **(a) Trên giao diện.** Kết quả của hàm này chính là khối "Dự đoán: …", 4 dòng phần trăm và 7 dòng "#n · khoảng cách".
 
-**(b) Code** — `ml-service/app/main.py:88-122`
+**(b) Code** — `ml-service/app/main.py:89-126`
 
 | Dòng | Code | Làm gì |
 |---|---|---|
-| 88 | `@app.post("/predict-segment")` | **[CẤU TRÚC]** gắn hàm vào đường dẫn; phải khớp chữ với `mlClient.post` của backend |
-| 91-92 | `if registry.model is None: raise HTTPException(503, ...)` | chưa nạp mô hình thì báo lỗi rõ |
-| 93 | `X = pd.DataFrame(req.items)` | biến JSON thành bảng: 1 máy = 1 hàng, 11 cột |
-| 95-97 | `for col in MODEL_A_FEATURES: ... X[col] = 0` | lưới an toàn nếu thiếu cột |
-| 98 | `proba = registry.model.predict_proba(X[MODEL_A_FEATURES])` | **dòng chính:** chuẩn hóa → 7 láng giềng → tỷ lệ phiếu (D4–D6) |
-| 99 | `labels = registry.model.classes_` | thứ tự 4 nhãn: `CREATOR, GAMING, OFFICE, ULTRABOOK` (theo bảng chữ cái) |
-| 103-104 | `prep = ...["prep"]`, `knn = ...["knn"]` | tách Pipeline thành 2 bước để lấy riêng láng giềng |
-| 105 | `knn.kneighbors(prep.transform(...))` | trả **7 khoảng cách** và **vị trí** 7 máy trong 800 máy học |
-| 106 | `train_labels = knn.classes_[knn._y]` | đổi nhãn đã mã hóa (0,1,2,3) về tên nhãn |
-| 111 | `order = np.argsort(row_proba)[::-1]` | sắp xác suất giảm dần |
-| 113-114 | `"label": labels[order[0]]`, `"proba": ...` | nhãn đứng đầu và độ tin cậy của nó |
-| 116 | `"distribution": {...}` | 4 phần trăm hiện trên giao diện |
-| 117-120 | `"neighbors": [...]` | 7 dòng "#n · khoảng cách" (làm tròn 4 chữ số; giao diện làm tròn 2) |
-| 122 | `return {"items": results, "modelVersion": registry.version}` | trả về backend |
+| 89 | `@app.post("/predict-segment")` | **[CẤU TRÚC]** gắn hàm vào đường dẫn; phải khớp chữ với `mlClient.post` của backend |
+| 92-93 | `if registry.model is None: raise HTTPException(503, ...)` | chưa nạp mô hình thì báo lỗi rõ |
+| 94 | `X = pd.DataFrame(req.items)` | biến JSON thành bảng: 1 máy = 1 hàng, 11 cột |
+| 96-98 | `for col in MODEL_A_FEATURES: ... X[col] = 0` | lưới an toàn nếu thiếu cột |
+| 99 | `proba = registry.model.predict_proba(X[MODEL_A_FEATURES])` | **dòng chính:** chuẩn hóa → 7 láng giềng → tỷ lệ phiếu (D4–D6) |
+| 100 | `labels = registry.model.classes_` | thứ tự 4 nhãn: `CREATOR, GAMING, OFFICE, ULTRABOOK` (theo bảng chữ cái) |
+| 104-105 | `prep = ...["prep"]`, `knn = ...["knn"]` | tách Pipeline thành 2 bước để lấy riêng láng giềng |
+| 107 | `knn.kneighbors(prep.transform(...))` | trả **7 khoảng cách** và **vị trí** 7 máy trong 800 máy học |
+| 108 | `train_labels = knn.classes_[knn._y]` | đổi nhãn đã mã hóa (0,1,2,3) về tên nhãn |
+| 113 | `order = np.argsort(row_proba)[::-1]` | sắp xác suất giảm dần |
+| 115-116 | `"label": labels[order[0]]`, `"proba": ...` | nhãn đứng đầu và độ tin cậy của nó |
+| 118 | `"distribution": {...}` | 4 phần trăm hiện trên giao diện |
+| 119-122 | `"neighbors": [...]` | 7 dòng "#n · khoảng cách" (làm tròn 4 chữ số; giao diện làm tròn 2) |
+| 123-124 | `"explain": build_explain(...)` | số liệu cho icon "!" và nút Chi tiết (mục D6b) |
+| 126 | `return {"items": results, "modelVersion": registry.version}` | trả về backend |
 
-**(c) Vì sao hòa 3-3 lại hiện "Mỏng nhẹ"? (dòng 111)**
+**(c) Vì sao hòa 3-3 lại hiện "Mỏng nhẹ"? (dòng 113)**
 
 | Bước | Giá trị |
 |---|---|
@@ -776,10 +785,10 @@ CREATOR và ULTRABOOK bằng nhau 0,4286; ai đứng đầu chỉ do cách sắp
 (còn `predict()` dùng lúc chấm điểm lại chọn CREATOR cho cùng máy này, xem mục D0.5). Vì thế khi hòa,
 **nhãn hiển thị không có ý nghĩa**; điều quan trọng là độ tin cậy 43% < 60% nên máy phải được người xác minh.
 
-**(d) Tổng kết 30 giây.** `predict_segment` nhận 11 số, gọi `predict_proba` (dòng 98) để lấy tỷ lệ phiếu, gọi
-`kneighbors` (dòng 105) để lấy 7 máy đã bỏ phiếu, rồi trả nhãn cao nhất. **Câu mẫu:** *"Hàm A `predictSegment`
-(`segment.service.ts:74`) gọi hàm B `predict_segment` (`main.py:88`) để lấy phân khúc. B nhận 11 đặc trưng, xử lý qua
-dòng 98 (chuẩn hóa, 7 láng giềng, đếm phiếu) và dòng 105 (lấy danh sách láng giềng), rồi trả nhãn, xác suất và 7 khoảng cách
+**(d) Tổng kết 30 giây.** `predict_segment` nhận 11 số, gọi `predict_proba` (dòng 99) để lấy tỷ lệ phiếu, gọi
+`kneighbors` (dòng 107) để lấy 7 máy đã bỏ phiếu, rồi trả nhãn cao nhất. **Câu mẫu:** *"Hàm A `predictSegment`
+(`segment.service.ts:88`) gọi hàm B `predict_segment` (`main.py:89`) để lấy phân khúc. B nhận 11 đặc trưng, xử lý qua
+dòng 99 (chuẩn hóa, 7 láng giềng, đếm phiếu) và dòng 107 (lấy danh sách láng giềng), rồi trả nhãn, xác suất và 7 khoảng cách
 cho A."*
 
 ---
@@ -950,10 +959,10 @@ với phần tính tay ở D4–D6 (ví dụ Helios 0051: tổng hiệu² = 3,22
 
 | Việc | File và dòng |
 |---|---|
-| Icon "!" trên từng chip, nút "Chi tiết", mở cửa sổ | `frontend/src/components/admin/SegmentSuggester.tsx:127-172` (state ở dòng 42-45) |
+| Icon "!" trên từng chip, nút "Chi tiết", mở cửa sổ | `frontend/src/components/admin/SegmentSuggester.tsx:90-155` (state ở dòng 23-28) |
 | Hai cửa sổ toán học (bảng z-score, bảng hiệu, bảng khoảng cách tới 7 máy, đếm phiếu, so ngưỡng; thân cuộn riêng; bấm `#i` để xem tính; nút Trước/Sau) | `frontend/src/components/admin/SegmentMathModal.tsx` (`SegmentMathModal` dòng 96, `NeighborMath` dòng 171, `DistanceBreakdown` dòng 213, `ZScoreTable` dòng 311, `VoteMath` dòng 370) |
 | ML trả thêm số liệu giải thích cho mỗi máy: trung bình, độ lệch chuẩn, z của máy đang xét, z và giá trị gốc của 7 láng giềng | `ml-service/app/models/segment_explain.py` (`build_explain`); gắn vào kết quả ở `ml-service/app/main.py:124` |
-| Backend chuyển tiếp `explain` và trả thêm `threshold` (ngưỡng đang cấu hình) | `backend/src/modules/laptops/segment.service.ts:50-52, 97, 104-105` |
+| Backend chuyển tiếp `explain` và trả thêm `threshold` (ngưỡng đang cấu hình) | `backend/src/modules/laptops/segment.service.ts:50-53, 107, 114-115` |
 | Test: cộng hiệu² rồi lấy căn phải ra đúng khoảng cách của kNN | `ml-service/tests/test_segment_explain.py` |
 
 **Lỗi giao diện đã sửa cùng lúc (bảng Laptop):** cột Phân khúc và cột Sửa/Xóa trước đây bị bóp (chữ bị bẻ từng chữ, hai nút chồng lên nhau)
@@ -990,21 +999,21 @@ z của 7 láng giềng. Giao diện (`SegmentMathModal.tsx`) dùng đúng các 
 **(a) Trên giao diện.** Demo 3 (thêm máy, để trống Phân khúc, bấm **Lưu**). Nếu độ tin cậy thấp, thông báo có dạng
 "AI chỉ tin cậy 43% (dưới ngưỡng 60%) — đã gán tạm … và đưa vào hàng đợi cần xác minh." Demo này ghi vào DB: **xóa máy thử sau đó**.
 
-**(b) Code** — `backend/src/modules/laptops/segment.service.ts:106-160`
+**(b) Code** — `backend/src/modules/laptops/segment.service.ts:123-177` (hàm phụ `isHumanDecided` ở dòng 68-70)
 
 | Dòng | Code | Làm gì |
 |---|---|---|
-| 112-116 | `if (existing && isHumanDecided(existing) && !requested) return ...` | nhãn do **người đã quyết định** (VERIFIED, nguồn khác MODEL) và người không chọn lại → giữ nguyên, không hỏi AI |
-| 119-124 | `try { prediction = await predictSegment(features) } catch { logger.warn(...) }` | ML lỗi vẫn lưu được laptop (không trả lỗi 500) |
-| 126-133 | `if (!requested && !prediction) return { warning: ... }` | không chọn và AI lỗi → báo máy sẽ chưa được gợi ý |
-| 135 | `const threshold = await getConfidenceThreshold()` | đọc ngưỡng từ bảng cấu hình tri thức, mặc định 0,6 (dòng 25, 52-56) |
-| 136 | `const segment = requested ?? prediction.label` | người chọn thì dùng nhãn người, không thì dùng nhãn AI |
-| 137 | `const source = ...` | ghi ai quyết định: `MODEL` hay `ADMIN` |
-| 138 | `const status = ...` | **dòng chính:** so độ tin cậy với ngưỡng |
-| 149-153 | `prisma.segmentLabel.upsert(...)` | có nhãn rồi thì sửa, chưa có thì tạo |
-| 155-158 | `warning = ... Math.round(prediction.proba * 100) ...` | câu cảnh báo hiện trên giao diện |
+| 129-133 | `if (existing && isHumanDecided(existing) && !requested) return ...` | nhãn do **người đã quyết định** (VERIFIED và nguồn khác MODEL, hoặc có người xác nhận `verifiedById`, hoặc còn cờ `locked` cũ; định nghĩa ở dòng 68-70) và người không chọn lại → giữ nguyên, không hỏi AI |
+| 135-141 | `try { prediction = await predictSegment(features) } catch { logger.warn(...) }` | ML lỗi vẫn lưu được laptop (không trả lỗi 500) |
+| 143-150 | `if (!requested && !prediction) return { warning: ... }` | không chọn và AI lỗi → báo máy sẽ chưa được gợi ý |
+| 152 | `const threshold = await getConfidenceThreshold()` | đọc ngưỡng từ bảng cấu hình tri thức, mặc định 0,6 (dòng 26, 57-61) |
+| 153 | `const segment = requested ?? prediction.label` | người chọn thì dùng nhãn người, không thì dùng nhãn AI |
+| 154 | `const source = ...` | ghi ai quyết định: `MODEL` hay `ADMIN` |
+| 155 | `const status = ...` | **dòng chính:** so độ tin cậy với ngưỡng |
+| 166-170 | `prisma.segmentLabel.upsert(...)` | có nhãn rồi thì sửa, chưa có thì tạo |
+| 172-175 | `warning = ... Math.round(prediction.proba * 100) ...` | câu cảnh báo hiện trên giao diện |
 
-**(c) Bảng các trường hợp của dòng 137-138**
+**(c) Bảng các trường hợp của dòng 154-155**
 
 | Người dùng chọn ô Phân khúc? | AI đoán | Độ tin cậy | `segment` | `source` | `status` |
 |---|---|---|---|---|---|
@@ -1012,26 +1021,27 @@ z của 7 láng giềng. Giao diện (`SegmentMathModal.tsx`) dùng đúng các 
 | Không | ULTRABOOK (hòa) | 0,4286 (3/7) | ULTRABOOK | MODEL | **NEEDS_REVIEW** (0,4286 < 0,6) |
 | Có, chọn CREATOR | ULTRABOOK | 0,4286 | CREATOR | ADMIN (khác AI) | VERIFIED (người đã quyết) |
 | Có, chọn GAMING | GAMING | 1,0000 | GAMING | MODEL (trùng AI) | VERIFIED |
+| Không chọn lại, nhưng máy đã có nhãn do người duyệt/chọn (`isHumanDecided`) | không gọi AI | | giữ nhãn cũ | giữ nguồn cũ | giữ trạng thái cũ |
 
 Câu cảnh báo cho dòng thứ hai: `Math.round(0,4286 x 100)` = `Math.round(42,86)` = **43** → "AI chỉ tin cậy 43% (dưới ngưỡng 60%)".
 
 **(d) Tổng kết 30 giây.** Lưu laptop luôn kết thúc bằng một nhãn. Người chọn thì nhãn người thắng. Người không chọn thì
-nhãn AI, tự duyệt nếu từ 0,6 trở lên, ngược lại vào hàng đợi. Nhãn đã khóa thì AI không được đổi.
+nhãn AI, tự duyệt nếu từ 0,6 trở lên, ngược lại vào hàng đợi. Nhãn người đã duyệt hoặc đã chọn thì AI không được đổi (không còn ô khóa riêng).
 
 ---
 
 ## D7b. Đổi ngưỡng 0,6 thành giá trị khác: hệ thống xử lý thế nào
 
 **(a) Trên giao diện.** **Trí tuệ → Cấu hình tri thức**, kéo slider "Ngưỡng tin cậy để tự động duyệt nhãn phân khúc" (30% đến 95%,
-bước 5%), bấm **Lưu** → thông báo "Đã lưu cấu hình." (`AdminKnowledge.tsx:320-326`, hàm `save` dòng 300-312).
+bước 5%), bấm **Lưu cấu hình** → thông báo "Đã lưu cấu hình." (`AdminKnowledge.tsx:316-325`; nút Lưu cấu hình dòng 348; hàm `save` dòng 300-312).
 
 **(b) Code.** Giao diện ghi `saveConfig('confidence_threshold', giá trị)` (`AdminKnowledge.tsx:304`) vào bảng `KnowledgeConfig`.
 Backend đọc lại **mỗi lần gán nhãn**, không cần khởi động lại:
 
 ```ts
-// segment.service.ts:52-56 và 135, 138
+// segment.service.ts:57-61 và 152, 155
 const row = await prisma.knowledgeConfig.findUnique({ where: { key: 'confidence_threshold' } });
-const threshold = await getConfidenceThreshold();                  // chưa cấu hình thì dùng mặc định 0,6 (dòng 25)
+const threshold = await getConfidenceThreshold();                  // chưa cấu hình thì dùng mặc định 0,6 (dòng 26)
 const status = ... prediction!.proba >= threshold ? 'VERIFIED' : 'NEEDS_REVIEW';
 ```
 
@@ -1049,33 +1059,34 @@ const status = ... prediction!.proba >= threshold ? 'VERIFIED' : 'NEEDS_REVIEW';
    Mọi ngưỡng trong khoảng **0,58 đến 0,71** đều tương đương (cần ít nhất 5/7). Đổi 0,6 thành 0,7 **không đổi kết quả** nào.
    Từ **0,75 đến 0,85** cần ít nhất 6/7; từ **0,90** trở lên cần 7/7.
 3. **Màn hình "AI gợi ý" đã đọc đúng ngưỡng đang cấu hình** (backend trả kèm `threshold` trong kết quả dự đoán,
-   `segment.service.ts:97, 105`): cảnh báo "Hệ thống chưa chắc chắn", nhãn "Cần xác minh" và cửa sổ "Chi tiết" đều dùng giá trị này
+   `segment.service.ts:107, 115`): cảnh báo "Hệ thống chưa chắc chắn", nhãn "Cần xác minh" và cửa sổ "Chi tiết" đều dùng giá trị này
    (`SegmentSuggester.tsx`). **Còn hai chỗ vẫn cố định 0,6:**
-   - nhãn "Cần xác minh" trên các thẻ ở trang **Duyệt nhãn** (`AdminReviewQueue.tsx:120` không truyền ngưỡng cho `ConfidenceIndicator`);
+   - nhãn "Cần xác minh" trên các thẻ ở trang **Duyệt nhãn** (`AdminReviewQueue.tsx:288` không truyền ngưỡng cho `ConfidenceIndicator`);
    - cảnh báo tự động `LOW_CONFIDENCE_RATE` (`alertScan.ts:139`).
 
    Tức là với ngưỡng 0,8, máy 5/7 phiếu vào hàng đợi (backend) và nút AI cảnh báo đúng; trang Duyệt nhãn vẫn tính "Cần xác minh"
    theo 0,6 trên thanh xác suất. Chưa thử trên app với ngưỡng khác 0,6 (đổi ngưỡng ghi vào cấu hình); luồng dữ liệu đã kiểm: kết quả dự đoán
    trả `threshold: 0.6` đúng giá trị đang cấu hình.
 
-**Cách tự thử không phá dữ liệu:** kéo slider lên 90% rồi Lưu → vào **Dữ liệu → Duyệt nhãn**, số máy chờ vẫn là 6 (điểm 1).
+**Cách tự thử không phá dữ liệu:** kéo slider lên 90% rồi Lưu → vào **Dữ liệu → Duyệt nhãn**, số máy chờ vẫn y nguyên (6 máy seed, điểm 1).
 Muốn thấy ngưỡng tác động thật thì thêm một máy mới, để trống Phân khúc, Lưu; máy 5/7 phiếu giờ vào hàng đợi. **Xóa máy thử và
 đặt lại slider về 60%** sau khi demo.
 
 **(d) Tổng kết 30 giây.** Ngưỡng đọc từ `KnowledgeConfig` mỗi lần gán nhãn; chỉ ảnh hưởng máy gán nhãn từ sau khi lưu; với k = 7
 phải đặt từ 0,75 trở lên mới đổi được kết quả; trang Duyệt nhãn và cảnh báo `LOW_CONFIDENCE_RATE` vẫn cố định 0,6.
-Luồng: `AdminKnowledge.tsx:326` → `saveConfig` (dòng 304) → `KnowledgeConfig` → `segment.service.ts:52` → so ở dòng 138
+Luồng: `AdminKnowledge.tsx:348` → `save` → `saveConfig` (dòng 304) → `KnowledgeConfig` → `segment.service.ts:57` → so ở dòng 155
 → `status` lưu DB → hàng đợi lọc theo `status` (`labels.routes.ts:24`).
 
 ---
 
 ## D8. Huấn luyện (1): chia 800 / 200 và chia 5 phần
 
-**(a) Trên giao diện.** Trí tuệ → **Quản lý mô hình**: 2 dòng `clf-2026.10.04-124455` (Dự phòng, 78,7%) và
-`clf-2026.09.27-160831` (**Đang sử dụng**, 78,7%, 1000 mẫu). Cột "macro-F1 (test)" 78,7% chính là 0,7866 làm tròn.
+**(a) Trên giao diện.** Trí tuệ → **Quản lý mô hình**: 3 dòng (ảnh `crud_test_screenshots/phase4_03_models_list.png`): `clf-2026.10.13-080114` (Dự phòng, 78,7%),
+`clf-2026.10.04-124455` (Dự phòng, 78,7%) và `clf-2026.09.27-160831` (**Đang sử dụng**, 78,7%, 1000 mẫu). Cột "macro-F1 (test)" 78,7% chính là 0,7866 làm tròn;
+ba bản cùng số vì cùng dữ liệu, seed và tham số. Mỗi dòng có nút **Xem chi tiết**; bản không phải Đang sử dụng có thêm icon thùng rác (xóa phiên bản dư).
 **Không bấm** "Huấn luyện mô hình mới" khi demo (tạo thêm một phiên bản).
 
-**(b) Code** — `ml-service/app/lifecycle/train.py:83-85` và `classifier.py:46`
+**(b) Code** — `ml-service/app/lifecycle/train.py:89-91` và `classifier.py:46`
 
 ```python
 X_train, X_test, y_train, y_test = train_test_split(
@@ -1108,7 +1119,7 @@ Mỗi máy trong 800 máy được làm "bài kiểm tra" đúng 1 lần và là
 **CV (Cross-Validation, kiểm thử chéo) là gì?** Chính là cách làm ở bảng trên: chia dữ liệu học thành 5 phần, lần lượt lấy 1 phần
 làm đề thi, 4 phần còn lại để học, lặp 5 lần rồi lấy điểm trung bình. "Chéo" nghĩa là các phần luân phiên đổi vai.
 Ví dụ bộ tham số thắng (k = 7, uniform, euclidean) được 5 điểm 0,7714; 0,8409; 0,7703; 0,8542; 0,7321, trung bình **0,7938**
-(`cv_f1_macro_mean` trong `metadata.json`).
+(`cv_f1_macro_mean` trong `metadata.json`; 5 điểm lẻ ở `cv_fold_scores`, chỉ có trong các phiên bản huấn luyện từ 13/10/2026 như `clf-2026.10.13-080114`).
 
 **Vì sao chuẩn hóa phải nằm TRONG Pipeline?** Ở mỗi lần, 160 máy "đề thi" phải hoàn toàn lạ với mô hình. Nếu tính trung bình và
 độ lệch chuẩn trên cả 800 máy trước khi chia 5 phần thì 160 máy đề thi đã góp vào con số chuẩn hóa ("nhìn lén đề"). Đặt trong
@@ -1147,6 +1158,8 @@ search.fit(X[MODEL_A_FEATURES], y)                            # 50: 64 x 5 = 320
 |---|---|---|---|---|---|
 | macro-F1 trên 160 máy kiểm tra | 0,7714 | 0,8409 | 0,7703 | 0,8542 | 0,7321 |
 
+(Nguồn 5 điểm: `cv_fold_scores` của `clf-2026.10.13-080114`; trong app: **Xem chi tiết → Cách tính CV** của bản đó hiện đúng bảng này. Bản đang dùng 27/09 chưa lưu 5 điểm nên ở đó chỉ hiện cảnh báo "chưa lưu điểm của từng lần".)
+
 - Trung bình: (0,7714 + 0,8409 + 0,7703 + 0,8542 + 0,7321) ÷ 5 = 3,9689 ÷ 5 = **0,7938**
 - Độ lệch từng lần so với 0,7938: −0,0224; +0,0471; −0,0235; +0,0604; −0,0617
 - Bình phương: 0,000501; 0,002220; 0,000551; 0,003651; 0,003804 → cộng = 0,010727 → ÷ 5 = 0,002145
@@ -1155,7 +1168,7 @@ search.fit(X[MODEL_A_FEATURES], y)                            # 50: 64 x 5 = 320
 Cùng một bộ tham số mà 5 lần chấm dao động từ 0,73 đến 0,85. Vì thế các chênh lệch dưới khoảng 0,03–0,05 giữa các tổ hợp
 không nên coi là "hơn hẳn".
 
-**8 tổ hợp đứng đầu** (trong 64, chạy lại hôm nay, khớp `metadata.json`):
+**8 tổ hợp đứng đầu** (trong 64, chạy lại ngày 21/10/2026 trên 800 máy học, khớp `metadata.json`):
 
 | Hạng | k | weights | metric | macro-F1 TB | ĐLC |
 |---|---|---|---|---|---|
@@ -1178,10 +1191,10 @@ k = 7, uniform, euclidean với 0,7938 ± 0,0463.
 
 ## D10. Chấm cuối trên 200 máy: precision, recall, F1, macro-F1
 
-**(a) Trên giao diện.** Quản lý mô hình → **Xem chi tiết** ở dòng Đang sử dụng (`AdminModels.tsx:220-275`). Trang này có
-4 khối, theo thứ tự: bảng **So với đường cơ sở** (kNN 78,7%, Luôn đoán phân khúc đông nhất 12,8%, Luật đơn giản 63,2%);
-**Đường cong chọn k** (đường đứt nét "k đã chọn" ở k = 7); bảng **Precision / Recall / F1 theo từng phân khúc**
-(CREATOR recall 37,5%); **Ma trận nhầm lẫn**. Ảnh tĩnh cho slide: `artifacts/clf-2026.09.27-160831/confusion_matrix.png`
+**(a) Trên giao diện.** Quản lý mô hình → **Xem chi tiết** ở dòng Đang sử dụng (`AdminModels.tsx:241-650`). Cửa sổ "Chi tiết phiên bản …" có bảng **Tóm tắt kết quả** (CV 79,4% ± 4,6% so với test 78,7%) rồi 3 mục, theo thứ tự:
+**1. Chọn k bằng kiểm tra chéo** (đường cong, đường đứt nét "k đã chọn" ở k = 7, mục xổ ra "Cách tính CV"); **2. Chấm điểm cuối trên tập thi**
+(**Ma trận nhầm lẫn** kèm cộng hàng/cộng cột, bấm một phân khúc để tô sáng hàng và cột; bảng **Precision / Recall / F1 theo từng phân khúc**, CREATOR recall 37,5%);
+**3. So với đường cơ sở** (kNN 78,7%, Luôn đoán phân khúc đông nhất 12,8%, Luật đơn giản 63,2%, nút **Xem cách tính**). Ảnh tĩnh cho slide: `artifacts/clf-2026.09.27-160831/confusion_matrix.png`
 và `k_curve.png`.
 
 **(b) Code** — `train.py:104-112`
@@ -1254,7 +1267,7 @@ else:                                                 preds.append("OFFICE")
 macro-F1 = (0,5130 + 0 + 0 + 0) ÷ 4 = **0,1283**. Trong khi accuracy của Dummy là 69 ÷ 200 = 0,345: lại một ví dụ accuracy
 "nhìn đỡ tệ" hơn macro-F1.
 
-**Tính tay mốc luật if-else.** Ma trận nhầm lẫn của luật trên cùng 200 máy:
+**Tính tay mốc luật if-else.** Ma trận nhầm lẫn của luật trên cùng 200 máy (lưu ở `baseline.rule_confusion_matrix` trong `metadata.json` từ 13/10/2026; trong app: nút **Xem cách tính** ở mục 3 của cửa sổ chi tiết):
 
 | thật \ đoán | CREATOR | GAMING | OFFICE | ULTRABOOK |
 |---|---|---|---|---|
@@ -1280,11 +1293,11 @@ trên tập học.
 
 ## D12. Hàng đợi Duyệt nhãn và nút Xuất CSV
 
-**(a) Trên giao diện.** Dữ liệu → **Duyệt nhãn** (huy hiệu 6). Mỗi thẻ: tên máy, CPU/GPU, giá, "Dự đoán: … %",
-**Cần xác minh**, 4 phần trăm, ô chọn phân khúc, nút **Duyệt**.
+**(a) Trên giao diện.** Dữ liệu → **Duyệt nhãn** (huy hiệu 6). Mỗi thẻ: tên máy, SKU/hãng, CPU/GPU, giá, "Dự đoán: … %",
+**Cần xác minh**, 4 phần trăm, nút **Chi tiết**, ô chọn phân khúc, nút **Duyệt**. Trên danh sách có ô tìm kiếm, lọc theo hãng và phân khúc AI gán, sắp xếp, phân trang.
 Nút **Xuất nhãn đã duyệt (CSV)** ở trên cùng. Chỉ xem, không bấm Duyệt nếu không định đổi dữ liệu.
 
-Mỗi thẻ có thêm nút **"! Chi tiết"** dưới thanh xác suất (`AdminReviewQueue.tsx`, hàm `openDetail`): bấm vào mở cùng cửa sổ 5 bước như ở màn AI
+Mỗi thẻ có thêm nút **"! Chi tiết"** dưới thanh xác suất (`AdminReviewQueue.tsx`, hàm `openDetail` dòng 106, nút dòng 290-299): bấm vào mở cùng cửa sổ 5 bước như ở màn AI
 gợi ý. Hàng đợi chỉ lưu nhãn và xác suất tại lúc gán, không lưu số liệu trung gian, nên giao diện **tính lại** bằng mô hình đang dùng
 cho đúng cấu hình của máy (gọi `POST /laptops/predict-segment`). Đầu cửa sổ có ghi chú so sánh với nhãn đang lưu; với 6 thẻ hiện tại
 ghi chú là "Khớp với nhãn đang lưu" vì nhãn lưu và số tính lại cùng do một mô hình tạo ra.
@@ -1304,7 +1317,7 @@ Sáu thẻ hiện tại đều ở 43% hoặc 57% (3/7 hoặc 4/7 phiếu), kh�
 **Cách nói:** "Sáu máy này là sáu máy mà mô hình thật sự chưa chắc, dưới ngưỡng 60%. Mô hình chỉ đưa ra tỉ lệ phiếu của 7 láng giềng,
 như 3/7 = 43%, nên không có con số như 52%. Nhân viên xem lại và duyệt hoặc sửa nhãn."
 
-**(d) Tổng kết 30 giây.** Máy dưới ngưỡng vào hàng đợi; người chọn nhãn, có thể khóa; nhãn đã duyệt xuất CSV để huấn luyện lần sau.
+**(d) Tổng kết 30 giây.** Máy dưới ngưỡng vào hàng đợi; người chọn nhãn rồi bấm Duyệt (nhãn đã duyệt tự được bảo vệ, mô hình không ghi đè); nhãn đã duyệt xuất CSV để huấn luyện lần sau.
 
 ---
 

@@ -3,6 +3,11 @@
 > Mọi con số dưới đây đều **truy được về file artifact**: `ml-service/artifacts/evaluation.json`
 > và `ml-service/artifacts/<version>/metadata.json`. Tái tạo bằng:
 > `cd ml-service && python -m app.lifecycle.train && python -m app.lifecycle.evaluate`
+>
+> **Nguồn và ngày số liệu (đối chiếu lần cuối 21/10/2026, HEAD `434e447`):** `evaluation.json` do `evaluate.py` ghi ngày 27/09/2026 (lệnh `evaluate` ghi đè file này); catalog không đổi từ đó
+> (SHA-256 `8f75c4cc7a44…` khớp `dataset_hash`), chạy lại riêng các hàm `evaluate_model_b`, `evaluate_search_effort` ngày 21/10/2026 ra đúng số cũ. Số của Mô hình A (macro-F1 test, baseline, ma trận)
+> lấy từ `metadata.json` của phiên bản **Đang sử dụng** `clf-2026.09.27-160831` (`artifacts/LATEST`); các bản Dự phòng `clf-2026.10.04-124455` và `clf-2026.10.13-*` cho đúng cùng kết quả (cùng dữ liệu, seed 42, tham số).
+> Huấn luyện **không** tự đổi `LATEST`; chỉ nút "Đưa vào sử dụng" mới đổi.
 
 ## 1. Bộ dữ liệu
 
@@ -10,7 +15,7 @@
 |---|---|
 | Số máy | 1.000 |
 | Nguồn điểm CPU/GPU | PassMark CPU Mark / G3D Mark (tham chiếu cpubenchmark.net, videocardbenchmark.net) |
-| Số cặp CPU–GPU khác nhau | 195 |
+| Số cặp CPU–GPU khác nhau | 197 |
 | Phân bố phân khúc | OFFICE 344 · GAMING 335 · ULTRABOOK 201 · CREATOR 120 |
 
 **Ràng buộc hợp lý đã áp dụng khi sinh dữ liệu** (`data/generate_catalog.py`):
@@ -20,9 +25,9 @@
 - **Giá là hàm của cấu hình × thương hiệu × nhiễu**: `giá = (chi phí CPU + GPU + RAM + SSD + màn
   hình + vỏ máy) × hệ số thương hiệu × (1 ± 7%)`, không phải random theo phân khúc.
 - **Phân khúc chồng lấn tự nhiên**: nhãn được gán bằng điểm số có trọng số + nhiễu ngẫu nhiên, nên
-  khoảng giá các phân khúc giao nhau mạnh (GAMING 17,7–71,6tr; CREATOR 18,2–68,2tr).
+  khoảng giá các phân khúc giao nhau mạnh (GAMING 17,7–73,0tr; CREATOR 14,6–72,5tr).
 - Hãng cao cấp (tier ≥ 4) không dùng chip entry; hãng giá rẻ không bán máy cấu hình cao.
-- Catalog còn có đặc trưng **khuyến mãi** (`discount_percent`, 35% số máy đang giảm giá 5–25%, có
+- Catalog còn có đặc trưng **khuyến mãi** (`discount_percent`, khoảng 37% số máy đang giảm giá 5–25%: 373/1.000 dòng, có
   `originalPriceVnd`) và **lượt bán** (`sales_score`, log-hoá về thang 0–100) — dùng làm tín hiệu
   xếp hạng cho Mô hình B (xem mục 4.4).
 
@@ -30,20 +35,21 @@
 
 | Chỉ số | Giá trị | Mục tiêu | Đạt? |
 |---|---|---|---|
-| macro-F1 (5-fold CV) | **0,773** | — | — |
-| macro-F1 trên tập test 20% | **0,787** | ≥ 0,75 | ✅ |
+| macro-F1 (5-fold CV trên cả 1.000 máy, `evaluation.json`) | **0,773** (± 0,044) | — | — |
+| macro-F1 CV do GridSearch báo (5 phần trên 800 máy học, k = 7) | 0,794 (± 0,046) | — | — (hơi lạc quan: là điểm của bộ thắng trong 64 tổ hợp) |
+| macro-F1 trên tập test 20% (200 máy giữ riêng, seed 42) | **0,787** | ≥ 0,75 | ✅ |
 | Vượt baseline đa số (Dummy) | **+0,658** | ≥ 0,30 | ✅ |
 | Vượt baseline luật if-else | **+0,155** | ≥ 0,05 | ✅ |
 | Tham số tốt nhất | k = 7, Euclidean, weights = uniform | — | — |
 
 **Điểm đáng chú ý cho hội đồng**: trên dữ liệu tách bạch theo khuôn mẫu, một baseline luật if-else
 có thể "ăn may" thắng kNN vì luật khớp đúng khuôn mẫu sinh dữ liệu; trên bộ dữ liệu có chồng lấn
-thực tế (như bộ 1.000 máy hiện tại), kNN **vượt luật +0,122** — đúng như kỳ vọng lý thuyết: luật
+thực tế (như bộ 1.000 máy hiện tại), kNN **vượt luật +0,155** (0,787 so với 0,632 trên 200 máy giữ riêng) — đúng như kỳ vọng lý thuyết: luật
 cứng chỉ hiệu quả khi ranh giới rõ ràng, còn kNN học được ranh giới mờ. Tham số `k` tối ưu ở mức 7–9
 (không phải k = 1), cho thấy mô hình không overfit vào các điểm huấn luyện.
 
 Confusion matrix (5-fold CV) cho thấy nhầm lẫn tập trung ở **CREATOR ↔ GAMING** (49/120 máy CREATOR
-bị đoán thành GAMING, recall CREATOR chỉ 0,442) — đây là hạn chế đã biết và chấp nhận được: hai
+bị đoán thành GAMING, recall CREATOR chỉ 0,442; trên 200 máy giữ riêng là 9/24 = 0,375) — đây là hạn chế đã biết và chấp nhận được: hai
 phân khúc này dùng cấu hình phần cứng gần giống nhau, chỉ khác mục đích sử dụng, nên ranh giới giữa
 chúng trong dữ liệu thật cũng mờ tương tự (một máy RTX mạnh vừa chơi game vừa dựng phim tốt).
 
@@ -128,7 +134,7 @@ có thể sẽ được chọn nhiều hơn"* — tức khuyến mãi/độ ph�
 trong metric kNN**, không chỉ là huy hiệu trang trí trên giao diện.
 
 Hiện trạng:
-- Dữ liệu: 35% số máy trong catalog đang giảm giá (5–25%), có `originalPriceVnd` (giá gốc) và
+- Dữ liệu: khoảng 37% số máy trong catalog (373/1.000) đang giảm giá (5–25%), có `originalPriceVnd` (giá gốc) và
   `salesCount` (lượt bán, tương quan với độ "đáng tiền" + uy tín thương hiệu + có đang giảm giá hay
   không) — sinh tại [data/generate_catalog.py](../data/generate_catalog.py).
 - Đặc trưng cho Mô hình B ([ml-service/app/data/features.py](../ml-service/app/data/features.py)):
@@ -161,6 +167,10 @@ Quy tắc gán nhãn:
   `NEEDS_REVIEW` (vào hàng đợi cần xác minh, xem mục 5.3) thay vì chặn lưu máy.
 - ML service trả thêm **danh sách k láng giềng đã bỏ phiếu** (nhãn + khoảng cách), hiển thị ngay
   dưới thanh phần trăm để nhân viên thấy lý do cụ thể, không phải một con số hộp đen.
+- Mỗi láng giềng `#i` có icon "!" và sau `#7` có nút "Chi tiết" mở cửa sổ toán học (`SegmentMathModal.tsx`): chuẩn hóa z-score 11 thông số, khoảng cách tới 800 máy đã ghi nhớ,
+  bỏ phiếu, đếm phiếu ra xác suất, so với ngưỡng đang cấu hình. Số trong cửa sổ là số thật của mô hình đang dùng (đối chiếu với `metadata.json`/`model.joblib`; xem docs/19 mục D6b).
+- Nhãn do người đã quyết định (nhân viên chọn hoặc đã duyệt ở hàng đợi) được bảo vệ tự động (`isHumanDecided`, `segment.service.ts`): sửa máy mà không chọn lại phân khúc thì giữ nguyên nhãn cũ,
+  không còn ô "khóa nhãn" riêng (đã bỏ ngày 13/10/2026).
 
 Đã kiểm thử trên trình duyệt: thêm máy "Acer i9-13900H + RTX 4070, 32GB, 240Hz, 2,6kg" → AI dự đoán
 **Gaming 100%** (7/7 láng giềng bỏ phiếu Gaming) → chọn thử nhãn khác (Đồ họa) → bấm "Dùng nhãn AI"
@@ -193,9 +203,12 @@ vào trạng thái `NEEDS_REVIEW` thay vì chặn lưu — máy **vẫn được
 mới hoạt động"). Màn quản trị `/admin/review-queue`: hiện huy hiệu số lượng đang chờ ngay trên menu
 (cập nhật tức thì sau mỗi lần duyệt, không cần tải lại trang), liệt kê từng máy kèm phân bố xác
 suất đầy đủ (`ConfidenceIndicator`, xem mục 5.9), cho phép giữ nguyên nhãn AI hoặc chọn nhãn khác
-rồi bấm Duyệt. Nhãn đã duyệt có `source = ADMIN` nên không bị ghi đè bởi các lượt gán nhãn tự động sau này.
+rồi bấm Duyệt. Nhãn đã duyệt có `source = ADMIN` và được bảo vệ (`isHumanDecided`) nên không bị ghi đè bởi các lượt gán nhãn tự động sau này.
+Cập nhật 13/10/2026: bỏ ô khóa nhãn; thêm ô tìm theo tên/SKU/hãng, bộ lọc **Hãng** và **Phân khúc AI gán**, sắp xếp (mặc định tin cậy thấp nhất trước), phân trang 10/20/50 thẻ;
+mỗi thẻ có nút **Chi tiết** mở cửa sổ 5 bước tính lại bằng mô hình đang dùng (nêu rõ nếu khác nhãn đang lưu); nút **Xuất nhãn đã duyệt (CSV)** (chỉ ADMIN) để đưa nhãn vào dữ liệu huấn luyện lần sau.
+Hàng đợi được seed bằng dữ liệu thật (`backend/scripts/seedReviewQueue.ts`): 6 máy mà mô hình đang dùng thật sự đoán dưới ngưỡng 0,6 (xác suất 43% hoặc 57% = 3/7 hoặc 4/7 phiếu).
 
-Đã kiểm thử trên trình duyệt: hạ tạm ngưỡng để ép máy mới vào hàng đợi, xác nhận huy hiệu "1" hiện
+Đã kiểm thử trên trình duyệt (lần đầu, trước khi có dữ liệu seed thật): hạ tạm ngưỡng để ép máy mới vào hàng đợi, xác nhận huy hiệu "1" hiện
 trên menu, màn hiện đúng thông tin máy + phân bố xác suất, bấm duyệt xong hàng đợi rỗng và huy hiệu
 biến mất ngay lập tức.
 
@@ -243,14 +256,14 @@ sánh, nhãn chênh lệch giá ở Chi tiết), không phát sinh lỗi.
 ### 5.5 Bốn màn quản trị "thông minh" — FR-12, FR-13, FR-14, UC-15
 
 - **`AdminModels.tsx` (FR-12 Quản lý mô hình)**: danh sách các lần huấn luyện Mô hình A kèm
-  macro-F1, nút "Huấn luyện mô hình mới" (tạo bản "dự phòng", không tự thay mô hình đang chạy), Drawer
-  chi tiết hiện bảng so với 2 đường cơ sở (đoán ngẫu nhiên, luật đơn giản), bảng Precision/Recall/
-  F1-score theo từng phân khúc, biểu đồ đường cong chọn k (Recharts, có đường tham chiếu đánh dấu k
-  đã chọn), và ma trận nhầm lẫn (đường chéo in đậm). Nút "Đưa vào sử dụng" gọi API promote có sẵn
+  macro-F1, nút "Huấn luyện mô hình mới" (tạo bản "dự phòng", không tự thay mô hình đang chạy), cửa sổ
+  (Modal) "Chi tiết phiên bản …" gồm: Tóm tắt (CV so với test), mục 1 đường cong chọn k (Recharts, vạch "k đã chọn", kèm "Cách tính CV" với 5 điểm từng phần), mục 2 ma trận nhầm lẫn
+  có cộng hàng/cột (bấm một phân khúc để tô sáng) và bảng Precision/Recall/F1-score theo từng phân khúc, mục 3 so với 2 đường cơ sở ("luôn đoán phân khúc đông nhất", luật đơn giản) kèm nút "Xem cách tính".
+  Có nút xóa phiên bản dư (không xóa được bản Đang sử dụng). Nút "Đưa vào sử dụng" gọi API promote có sẵn
   quy tắc an toàn (backend từ chối nếu tệ hơn bản đang dùng > 2% macro-F1 hoặc có lớp nào < 0,5 F1);
-  nút "Quay lại phiên bản này" cho bản đã lưu trữ. Một phiên bản huấn luyện thử nghiệm qua màn này
-  (`clf-2026.09.27-160831`) đạt macro-F1 test **78,7%**, so với luật đơn giản 63,2% và đoán ngẫu
-  nhiên 12,8%.
+  nút "Quay lại phiên bản này" cho bản đã lưu trữ. Phiên bản đang dùng, huấn luyện qua màn này
+  (`clf-2026.09.27-160831`), đạt macro-F1 test **78,7%**, so với luật đơn giản 63,2% và "luôn đoán phân khúc đông nhất"
+  12,8%. Danh sách hiện có 3 phiên bản (Đang sử dụng `clf-2026.09.27-160831`; Dự phòng `clf-2026.10.04-124455`, `clf-2026.10.13-080114`), cùng macro-F1 78,7%.
 - **`AdminKnowledge.tsx` (FR-13 Cấu hình tri thức)**: 4 tab — (1) Ghim/Cấm máy theo phân khúc kèm
   lý do + ngày hết hạn; (2) Ngưỡng tin cậy, số kết quả mặc định, tỷ lệ nới ngân sách; (3) Trọng số
   mặc định 5 nhóm đặc trưng (hiệu năng/di động/màn hình/giá/thương hiệu) cho từng phân khúc; (4) 5
@@ -457,7 +470,7 @@ tra đang thực sự biên dịch file nào**, vì một lệnh "chạy đượ
 Đã kiểm thử trên trình duyệt toàn bộ các điểm trên (bao gồm dựng lại đúng kịch bản từng phát hiện
 lỗi panel radar quay về máy #1 khi đóng Drawer, để xác nhận đã sửa), không hồi quy so với các kịch
 bản kiểm thử chức năng khác. `npx tsc -p tsconfig.app.json --noEmit` sạch ở frontend, `npx tsc
---noEmit` sạch ở backend, `pytest` ml-service 35/35 pass.
+--noEmit` sạch ở backend, `pytest` ml-service 35/35 pass (tại thời điểm đó; ngày 21/10/2026 chạy lại: 45/45 pass).
 
 ### 5.10 Rà soát đối chiếu `docs/08_FRONTEND_SPEC.md` (16 màn hình)
 
@@ -477,9 +490,9 @@ không coi là thiếu sót). Các điểm bổ sung theo đúng đặc tả:
 
 Các mục khác (Wizard, Kết quả, Chi tiết laptop, Hàng đợi nhãn, Mô hình) đã mô tả ở các mục 5.3–5.9
 tương ứng. Đã kiểm thử trên trình duyệt: điều hướng qua Trang chủ, Danh mục, Chi tiết máy, đăng nhập
-quản trị, form Sửa Benchmark CPU, Drawer chi tiết mô hình — xác nhận hiển thị đúng, không phát sinh
+quản trị, form Sửa Benchmark CPU, cửa sổ chi tiết mô hình — xác nhận hiển thị đúng, không phát sinh
 lỗi console mới. `npx tsc -p tsconfig.app.json --noEmit` sạch ở frontend, `npx tsc --noEmit` sạch ở
-backend, `pytest` ml-service 35/35 pass.
+backend, `pytest` ml-service 35/35 pass (tại thời điểm đó; ngày 21/10/2026 chạy lại: 45/45 pass).
 
 ## 6. Độ đo thực tế — công sức tìm kiếm
 

@@ -125,7 +125,7 @@ Code chia 11 cột thành 3 nhóm ([features.py:187](../ml-service/app/data/feat
 | 2 (7 cột) | `cpu_score`, `gpu_score`, `screen_inch`, `ppi`, `refresh_hz`, `weight_kg`, `battery_wh` | điền thiếu → **z-score** | đưa về cùng thước |
 | 3 (2 cột) | `gpu_dedicated`, `srgb_100` | giữ nguyên 0/1 | đã là thang 0–1 |
 
-**Điền thiếu bằng trung vị là gì?** *Điền thiếu* (`SimpleImputer`, [features.py:187](../ml-service/app/data/features.py)):
+**Điền thiếu bằng trung vị là gì?** *Điền thiếu* (`SimpleImputer`, [features.py:199](../ml-service/app/data/features.py)):
 máy nào có **ô trống** ở một cột thì điền tạm một số, vì kNN không đo được khoảng cách khi có ô trống.
 *Trung vị* là số **đứng giữa** khi xếp các giá trị từ nhỏ đến lớn; khác trung bình ở chỗ không bị vài máy
 cực đoan kéo lệch.
@@ -229,7 +229,7 @@ euclidean, kiểm thử chéo 5 phần, macro-F1; chạy lại cho bài này, kh
 
 ### 3.2 Đổi thước đo Euclid ↔ Manhattan bằng cách nào
 
-Không có dòng nào "đặt" Euclid: `metric` nằm trong lưới thử `PARAM_GRID` ([classifier.py:31](../ml-service/app/models/classifier.py))
+Không có dòng nào "đặt" Euclid: `metric` nằm trong lưới thử `PARAM_GRID` ([classifier.py:28](../ml-service/app/models/classifier.py))
 và `GridSearchCV` chọn Euclid vì điểm cao hơn. Muốn đổi phải **ép** lưới chỉ còn một giá trị rồi huấn luyện lại (kNN chốt
 thước đo lúc `fit`, sửa trên mô hình đã nạp không an toàn):
 
@@ -264,22 +264,23 @@ Giống Euclid/Manhattan: `GridSearchCV` **thử cả hai** rồi chọn cách �
 diện, bảng bỏ phiếu ở cửa sổ Chi tiết tự tính theo cách này (`voteWeights`,
 [SegmentMathModal.tsx:68](../frontend/src/components/admin/SegmentMathModal.tsx)).
 
-Ví dụ thật: máy thi số 28 (thuộc 200 máy giữ riêng, nhãn đúng **OFFICE**), 7 láng giềng:
+Ví dụ thật: một máy trong 200 máy thi (dòng 441 của `catalog_vn.csv`, nhãn đúng **ULTRABOOK**), 7 láng giềng:
 
 | Hạng | Nhãn | Khoảng cách | Phiếu `distance` (1/d) |
 |---|---|---|---|
-| 1 | ULTRABOOK | 0,65 | 1,54 |
-| 2 | ULTRABOOK | 0,70 | 1,43 |
-| 3 | OFFICE | 1,17 | 0,85 |
-| 4 | OFFICE | 1,17 | 0,85 |
-| 5 | OFFICE | 1,18 | 0,85 |
-| 6 | OFFICE | 1,23 | 0,81 |
-| 7 | ULTRABOOK | 1,25 | 0,80 |
+| 1 | ULTRABOOK | 0,60 | 1,66 |
+| 2 | ULTRABOOK | 0,65 | 1,54 |
+| 3 | OFFICE | 1,13 | 0,88 |
+| 4 | OFFICE | 1,13 | 0,88 |
+| 5 | OFFICE | 1,20 | 0,83 |
+| 6 | OFFICE | 1,21 | 0,83 |
+| 7 | ULTRABOOK | 1,23 | 0,81 |
 
-- `uniform`: OFFICE 4 phiếu, ULTRABOOK 3 phiếu → **OFFICE** ✅ (đúng).
-- `distance`: ULTRABOOK ≈ 1,54+1,43+0,80 = 3,78; OFFICE ≈ 0,85×3+0,81 = 3,36 → **ULTRABOOK** ❌ (sai).
+- `uniform`: OFFICE 4 phiếu, ULTRABOOK 3 phiếu → **OFFICE** ❌ (sai).
+- `distance`: ULTRABOOK ≈ 1,66+1,54+0,81 = 4,01; OFFICE ≈ 0,88×2+0,83×2 = 3,42 → **ULTRABOOK** ✅ (đúng).
 
-(Cộng lại từ số khoảng cách đã làm tròn nên lệch vài phần trăm so với số máy in; kết luận không đổi.)
+(Cộng lại từ số khoảng cách đã làm tròn nên lệch vài phần trăm so với số máy in; kết luận không đổi. Đây là máy duy nhất
+trong 200 máy thi mà hai cách bỏ phiếu cho nhãn khác nhau, đã chạy lại bằng `model.joblib` đang dùng.)
 
 Tức là hai kiểu bỏ phiếu **có thể cho nhãn khác nhau trên cùng 7 láng giềng**. Với dữ liệu này
 `uniform` nhỉnh hơn (0,7938 vs 0,7920) — chênh không đáng kể (nằm trong độ dao động ±0,046), mô hình chọn `uniform`
@@ -319,7 +320,7 @@ k=1 luôn đúng 100% trên dữ liệu đã học (mỗi máy gần chính nó 
 
 Code làm đúng ([classifier.py:43](../ml-service/app/models/classifier.py), `grid_search`):
 
-1. **Chia 80/20 trước tiên** ([train.py:83](../ml-service/app/lifecycle/train.py), `train_test_split`): 800 máy
+1. **Chia 80/20 trước tiên** ([train.py:89](../ml-service/app/lifecycle/train.py), `train_test_split`): 800 máy
    để học, 200 máy **cất đi, không đụng** đến lúc chấm cuối. `stratify=y` giữ tỷ lệ 4 phân khúc ở cả hai phần.
 2. Trên 800 máy học, **kiểm thử chéo 5 phần (`StratifiedKFold(5)`)**: chia 800 thành 5 phần ×160;
    lần lượt dùng 4 phần (640 máy) để học và 1 phần (160 máy) để chấm; lấy điểm trung bình.

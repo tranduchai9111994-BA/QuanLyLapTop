@@ -16,19 +16,19 @@
 - Chuỗi tiếng Việt dùng `@db.NVarChar(n)`.
 
 ## Frontend
-- **Cấm hardcode mã màu** trong `.tsx` — chỉ dùng token trong `src/theme/tokens.ts` hoặc CSS variable (ESLint rule ở `07_UIUX.md` mục 10).
+- **Cấm hardcode mã màu** trong `.tsx` — chỉ dùng token trong `src/theme/tokens.ts` hoặc CSS variable (script `frontend/scripts/check-no-hardcoded-colors.mjs` chạy trong `npm run lint`, xem `07_UIUX.md` mục 10; dự án dùng oxlint, không dùng ESLint).
 - Mọi màn có dữ liệu phải xử lý đủ 4 trạng thái: đang tải (Skeleton), rỗng (Empty), lỗi (Result/Alert), chế độ dự phòng (banner).
 - Biểu đồ dùng Recharts với bảng màu phân khúc cố định.
 
 ## Dịch vụ ML
 - Mọi tiền xử lý nằm trong `sklearn.pipeline.Pipeline` — **không bao giờ** fit scaler ngoài pipeline (tránh rò rỉ dữ liệu khi CV).
 - Seed cố định `RANDOM_STATE = 42`.
-- Mỗi lần huấn luyện sinh thư mục `artifacts/<version>/` gồm `model.joblib`, `metadata.json`.
-- Kiểm thử bắt buộc: xem `04_MO_HINH_KNN.md` mục 9.
+- Mỗi lần huấn luyện sinh thư mục `artifacts/<version>/` gồm `model.joblib`, `text_model.joblib` (Mô hình C), `metadata.json`, `confusion_matrix.png`, `k_curve.png`. Huấn luyện **không** tự đổi mô hình đang dùng: file `artifacts/LATEST` chỉ đổi khi admin bấm "Đưa vào sử dụng" (hoặc "Quay lại phiên bản này") ở `/admin/models`.
+- Kiểm thử bắt buộc: xem `04_MO_HINH_KNN.md` mục 11 (hiện 45 test trong `ml-service/tests/`).
 
 ## Backend
-- Cấu trúc module: `routes → controller → service → prisma`. Validate đầu vào bằng zod.
-- Gọi ML service qua `mlClient.ts` có timeout 3 s; lỗi/timeout → chuyển sang chế độ dự phòng (`09_VONG_DOI_TRI_TUE.md` mục 4), **không trả lỗi 500 cho người dùng cuối**.
+- Cấu trúc module: `routes → service → prisma` (không có tầng controller riêng; route mỏng, nghiệp vụ nằm ở `*.service.ts` hoặc ngay trong route với module nhỏ). Validate đầu vào bằng zod.
+- Gọi ML service qua `mlClient.ts` có timeout 3 s (riêng `POST /models/train` chờ tối đa 60 s); lỗi/timeout → chuyển sang chế độ dự phòng (`recommendations/fallback.service.ts`, xếp theo `performanceIdx`/`valueIdx`; ngưỡng cảnh báo ở `09_VONG_DOI_TRI_TUE.md` mục 6), **không trả lỗi 500 cho người dùng cuối**.
 - Mọi lượt khuyến nghị đều ghi `RecommendationSession` (telemetry).
 
 ## Lệnh chuẩn

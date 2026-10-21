@@ -10,22 +10,24 @@
 - Phân khúc được gán bằng điểm số có trọng số + nhiễu (không phải luật if-else cứng) → phân khúc
   **chồng lấn tự nhiên** giữa các nhóm liền kề (đúng yêu cầu góp ý giảng viên).
 - Thương hiệu có `tier` (1–5, uy tín) ảnh hưởng cả giá lẫn cấu hình được phép bán.
-- 35% số máy đang giảm giá (`originalPriceVnd` cao hơn `priceVnd` hiện tại, giảm 5–25%),
+- Mỗi máy có xác suất 35% đang giảm giá (`originalPriceVnd` cao hơn `priceVnd` hiện tại, giảm 5–25%; bản catalog hiện tại có 373/1000 máy, 37,3%),
   `salesCount` tương quan với độ "đáng tiền" + uy tín thương hiệu + có đang giảm giá hay không.
 - `series` (dòng máy, vd "Gram Pro", "Legion") được gán SAU KHI đã có nhãn phân khúc, từ đúng
   nhóm dòng máy phù hợp phân khúc đó (tránh lỗi "MSI Prestige" — tên dòng văn phòng — bị gắn nhãn
   Gaming).
 
 Các file:
-- `raw/catalog_vn_raw.xlsx` — 1000 dòng, đúng cột theo `docs/03_DU_LIEU_VA_TIEN_XU_LY.md` §2.2.
+- `raw/catalog_vn_raw.xlsx` — 1000 dòng (1 sheet, 22 cột), cột theo `docs/03_DU_LIEU_VA_TIEN_XU_LY.md` mục 2. Cột `source_url` hiện chỉ là giá trị giả (`https://example-retailer.vn/mock`), không phải trang nhà bán lẻ thật.
 - `processed/catalog_vn.csv` — bản đã gán `segment`, `discount_percent`/gốc, `sales_count`
   (dùng để huấn luyện Mô hình A và Mô hình B).
-- `processed/cpu_benchmark.csv`, `processed/gpu_benchmark.csv` — điểm **PassMark tham chiếu thật**
+- `processed/cpu_benchmark.csv` (29 dòng), `processed/gpu_benchmark.csv` (21 dòng) — điểm **PassMark tham chiếu thật**
   (từ kiến thức có sẵn, nhóm nên đối chiếu lại trên cpubenchmark.net/videocardbenchmark.net và ghi
   ngày tra — xem cột "Nguồn tra cứu"/"Ngày tra" trong màn Admin Benchmark CPU/GPU).
 - `personas/personas.json` — 30 persona kiểm thử (viết tay, ngân sách theo phân vị thật của
   catalog, không dùng để huấn luyện).
 - `need_phrases.json` — 132 câu tiếng Việt viết tay cho Mô hình C (TF-IDF + kNN câu tự do).
+- `generate_catalog.py`, `generate_personas.py` — script sinh lại dữ liệu (seed cố định 42). Sinh xong, chạy `npm run seed -- --reset` ở `backend/` để nạp lại DB và `python -m app.lifecycle.train` ở `ml-service/` rồi "Đưa vào sử dụng" để mô hình khớp dữ liệu mới.
+- Muốn thêm dữ liệu huấn luyện (kể cả nhãn do nhân viên duyệt, xuất ở `/admin/review-queue` → "Xuất nhãn đã duyệt (CSV)"): chép dòng vào `processed/catalog_vn.csv` rồi chạy `python -m app.data.data_check` (kiểm tra cả định dạng khi sửa bằng Excel: dấu phẩy, dấu chấm thập phân, nhãn viết HOA) — hướng dẫn chi tiết ở `docs/15_HUONG_DAN_3_THANH_VIEN.md` mục 1.14.
 
 **Việc cần làm khi có dữ liệu thật:** thay các file trên bằng catalog thu thập thật từ nhà bán lẻ
 (giữ nguyên tên cột/đường dẫn để không phải sửa code phía sau), tính lại Cohen's kappa với 2 người
@@ -44,4 +46,4 @@ liệu thị trường thật. Mục này bắt buộc phải cập nhật khi t
 
 ## Kiểm tra chất lượng
 
-Chạy `python -m app.data_check` (từ thư mục `ml-service/`) → xem `ml-service/app/data_check.py`.
+Chạy `python -m app.data.data_check` (từ thư mục `ml-service/`) → xem `ml-service/app/data/data_check.py`.
