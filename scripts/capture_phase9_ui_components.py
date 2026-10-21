@@ -37,7 +37,7 @@ def main():
         assert "Không quan trọng" in body_text and "Bình thường" in body_text and "Rất quan trọng" in body_text, \
             "PrioritySlider chua hien dung nhan theo docs/07_UIUX.md muc 7.6"
         print("OK: PrioritySlider hiện đúng nhãn Không quan trọng/Bình thường/Rất quan trọng")
-        page.screenshot(path=OUT / "phase9_01_priority_slider_labels.png")
+        # (ảnh thanh trượt ưu tiên đã có ở phase3_01_goi_y_phan_khuc.png, không chụp lại để khỏi trùng)
 
         page.get_by_text("Xem kết quả", exact=True).click()
         # Chuyển trang ngay không chờ API; kiểm tra Skeleton và dòng chữ luân phiên hiện trước khi có kết quả thật.

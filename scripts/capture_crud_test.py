@@ -82,7 +82,9 @@ def main():
         page.screenshot(path=OUT / "07_benchmark_cpu_tim_kiem_ra_dung_dong.png")
         page.get_by_role("button", name="Xóa").click()
         page.wait_for_timeout(300)
-        page.get_by_role("button", name="Xóa", exact=True).last.click()
+        page.mouse.move(0, 0)
+        page.wait_for_timeout(500)
+        page.locator(".ant-popconfirm").get_by_role("button", name="Xóa").click()
         page.wait_for_timeout(600)
         page.screenshot(path=OUT / "08_benchmark_cpu_da_xoa_thanh_cong.png")
 
@@ -136,7 +138,9 @@ def main():
         # Xóa máy test cho sạch catalog
         page.get_by_role("button", name="Xóa").click()
         page.wait_for_timeout(300)
-        page.get_by_role("button", name="Xóa", exact=True).last.click()
+        page.mouse.move(0, 0)
+        page.wait_for_timeout(500)
+        page.locator(".ant-popconfirm").get_by_role("button", name="Xóa").click()
         page.wait_for_timeout(700)
         page.get_by_placeholder("Tìm kiếm...").fill("")
         page.wait_for_timeout(400)

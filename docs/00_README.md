@@ -56,7 +56,7 @@ smartlap/
 │   ├── processed/           # catalog_vn.csv, cpu_benchmark.csv, gpu_benchmark.csv
 │   └── personas/            # personas.json (bộ kiểm thử khuyến nghị)
 ├── screenshots/             # ảnh chức năng cho báo cáo
-├── crud_test_screenshots/   # ảnh bằng chứng kiểm thử CRUD trên browser
+├── crud_test_screenshots/   # ảnh bằng chứng kiểm thử trên browser (CRUD, từng giai đoạn; chụp lại 21/10/2026 theo giao diện mới)
 ├── scripts/                 # chụp ảnh, tải ảnh sản phẩm, test CRUD tự động
 └── docs/                    # bộ .md này
 ```

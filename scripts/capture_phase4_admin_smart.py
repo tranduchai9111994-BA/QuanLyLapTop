@@ -40,9 +40,17 @@ def main():
         page.get_by_role("button", name="Xem chi tiết").first.click()
         page.wait_for_timeout(1000)
         body_text = page.inner_text("body")
-        assert "Ma trận nhầm lẫn" in body_text and "Đường cong chọn k" in body_text, "Thieu bieu do trong Drawer chi tiet mo hinh"
+        assert "Ma trận nhầm lẫn" in body_text and "Chọn k bằng kiểm tra chéo" in body_text, "Thieu bieu do trong Drawer chi tiet mo hinh"
         print("OK: Quản lý mô hình hiện danh sách, k-curve và confusion matrix")
         page.screenshot(path=OUT / "phase4_04_model_detail.png")
+        # Các phần giải thích cách tính nằm sâu trong cửa sổ: cuộn thân cửa sổ để chụp phần giữa và phần cuối
+        body = page.locator(".ant-modal-body").last
+        body.evaluate("e => e.scrollTo(0, e.scrollHeight * 0.5)")
+        page.wait_for_timeout(500)
+        page.screenshot(path=OUT / "phase4_04b_model_detail_diem_test_ma_tran.png")
+        body.evaluate("e => e.scrollTo(0, e.scrollHeight)")
+        page.wait_for_timeout(500)
+        page.screenshot(path=OUT / "phase4_04c_model_detail_baseline.png")
         page.keyboard.press("Escape")
         page.wait_for_timeout(300)
 

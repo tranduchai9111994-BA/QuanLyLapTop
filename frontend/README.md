@@ -42,6 +42,6 @@ Backend (port 4000) và ML service (port 8001) phải đang chạy để trang h
 
 - `npx tsc --noEmit` — sạch, chạy lại sau mỗi lần sửa lớn.
 - CRUD admin đã kiểm thử THẬT trên browser (thủ công + script Playwright tự động
-  `../scripts/capture_crud_test.py`) — ảnh chụp từng thao tác ở `../crud_test_screenshots/`.
+  `../scripts/capture_crud_test.py`) — ảnh chụp từng thao tác ở `../crud_test_screenshots/` (mỗi giai đoạn có script `capture_phase*.py` riêng; chạy lại để cập nhật ảnh khi giao diện đổi).
 - Chưa có test tự động cấp component (Vitest/Testing Library) — mọi kiểm thử hiện tại là thủ
   công qua trình duyệt hoặc script Playwright cấp end-to-end.

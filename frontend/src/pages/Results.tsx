@@ -217,7 +217,7 @@ export function Results() {
           {/* docs/08_FRONTEND_SPEC.md muc 4: "sap xep phu" - CHI doi thu tu HIEN THI cuc bo,
               khong goi lai mo hinh/API, khong ghi event gi (khac han "So luong hien thi" ben
               canh, von goi lai dung API vi doi so luong may can lay). */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ color: t.textTertiary }}>Sắp xếp</span>
             <Segmented
               options={[

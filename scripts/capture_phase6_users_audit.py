@@ -39,6 +39,10 @@ def main():
         page.locator("#password").fill("Demo@123")
         page.get_by_role("button", name="Tạo", exact=True).click()
         page.wait_for_timeout(1000)
+        # Bảng phân trang 10 dòng/trang; tài khoản test cũ tích lại nên tài khoản mới có thể nằm ở trang sau
+        while email not in page.inner_text("body") and page.locator(".ant-pagination-next:not(.ant-pagination-disabled)").count():
+            page.locator(".ant-pagination-next").first.click()
+            page.wait_for_timeout(400)
         body_text = page.inner_text("body")
         assert email in body_text, "Khong thay tai khoan vua tao trong danh sach"
         print("OK: tạo tài khoản mới thành công")
@@ -62,6 +66,8 @@ def main():
         page.screenshot(path=OUT / "phase6_03_sau_khi_sua.png", full_page=True)
 
         # 4. Dòng ADMIN đang đăng nhập phải bị khóa sửa (disabled)
+        page.locator(".ant-pagination-item-1").first.click()  # tài khoản admin nằm ở trang đầu
+        page.wait_for_timeout(400)
         admin_row = page.locator("tr", has_text="admin@smartlap.vn")
         assert admin_row.locator(".ant-switch.ant-switch-disabled").count() == 1, "Dong ADMIN dang dang nhap phai bi khoa khong cho tu sua"
         print("OK: không thể tự sửa chính tài khoản đang đăng nhập")
