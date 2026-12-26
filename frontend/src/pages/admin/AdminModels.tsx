@@ -5,6 +5,7 @@ import { CheckCircleOutlined, DeleteOutlined, HistoryOutlined, ThunderboltOutlin
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
 import { api } from '../../lib/api';
 import { segmentColors, t } from '../../theme/tokens';
+import { CodeHint } from '../../components/admin/CodeHint';
 
 interface TestMetrics {
   f1_macro: number;
@@ -166,8 +167,8 @@ export function AdminModels() {
       <h2>Quản lý mô hình (Mô hình A — phân loại phân khúc)</h2>
       <p style={{ color: t.textSecondary }}>
         Mỗi lần huấn luyện tạo ra một bản "dự phòng" mới — không tự động thay mô hình đang phục vụ
-        khách hàng. Chỉ khi bấm "Đưa vào sử dụng" hệ thống mới kiểm tra đủ an toàn (không tệ hơn
-        bản đang dùng quá 2% macro-F1, mọi lớp đạt tối thiểu 0,5) rồi mới chuyển đổi.
+        khách hàng. Khi bấm "Đưa vào sử dụng", hệ thống kiểm tra hai điều kiện (macro-F1 không thấp hơn
+        bản đang dùng quá 2 điểm %, F1 của từng phân khúc đạt tối thiểu 0,5) rồi mới chuyển đổi.
       </p>
 
       <Card style={{ marginBottom: 16 }}>
@@ -181,6 +182,7 @@ export function AdminModels() {
           <Button type="primary" icon={<ThunderboltOutlined />} loading={training} onClick={train}>
             Huấn luyện mô hình mới
           </Button>
+          <CodeHint topic="train" />
         </div>
       </Card>
 
@@ -274,6 +276,7 @@ export function AdminModels() {
                   Quay lại phiên bản này
                 </Button>
               )}
+              <CodeHint topic="promote" />
             </div>
 
             <h4>Tóm tắt kết quả (macro-F1)</h4>
@@ -306,11 +309,11 @@ export function AdminModels() {
               showIcon
               message={
                 Math.abs(metrics.cv.f1_macro_mean - metrics.test.f1_macro) <= 0.05
-                  ? `CV (${pct1(metrics.cv.f1_macro_mean)}) và test (${pct1(metrics.test.f1_macro)}) gần nhau: mô hình không bị học thuộc tập học.`
-                  : `CV (${pct1(metrics.cv.f1_macro_mean)}) và test (${pct1(metrics.test.f1_macro)}) lệch hơn 5 điểm %: cần xem lại nguy cơ học thuộc hoặc tập thi quá nhỏ.`
+                  ? `CV (${pct1(metrics.cv.f1_macro_mean)}) và test (${pct1(metrics.test.f1_macro)}) gần nhau: chưa thấy dấu hiệu quá khớp (học thuộc) rõ rệt.`
+                  : `CV (${pct1(metrics.cv.f1_macro_mean)}) và test (${pct1(metrics.test.f1_macro)}) lệch hơn 5 điểm %: cần xem lại khả năng quá khớp (học thuộc) hoặc tập thi còn nhỏ.`
               }
             />
-            <h4 style={{ marginTop: 28 }}>1. Chọn k bằng kiểm tra chéo (CV) trên tập học</h4>
+            <h4 style={{ marginTop: 28 }}>1. Chọn k bằng kiểm tra chéo (CV) trên tập học<CodeHint topic="crossValidation" /></h4>
             <p style={{ color: t.textSecondary, marginTop: 0 }}>
               Với mỗi k, chia tập học làm 5 phần, học 4 thi 1 rồi lấy trung bình macro-F1; chọn k cho điểm cao nhất.
             </p>
@@ -334,8 +337,8 @@ export function AdminModels() {
                 message={`k = ${chosenK.k}: macro-F1 ${pct1(chosenK.f1_macro_mean)} ± ${pct1(chosenK.f1_macro_std)} (độ lệch giữa 5 lần).`}
                 description={
                   closeK.length > 0
-                    ? `Các k đứng ngay cạnh nằm trong khoảng dao động này (${closeK.map((c) => `k=${c.k}: ${pct1(c.f1_macro_mean)}`).join('; ')}), nên chọn k nào gần đó kết quả cũng tương đương, không phải mô hình nhạy cảm với k.`
-                    : 'Các k đứng cạnh thấp hơn rõ so với dao động này, nên k được chọn có lý do rõ ràng.'
+                    ? `Các k đứng ngay cạnh nằm trong khoảng dao động này (${closeK.map((c) => `k=${c.k}: ${pct1(c.f1_macro_mean)}`).join('; ')}), nên chênh lệch giữa các k này chưa đủ lớn để khẳng định k nào vượt trội; hệ thống chọn k có điểm trung bình cao nhất.`
+                    : 'Các k đứng cạnh thấp hơn rõ so với dao động này, nên số liệu CV ủng hộ k được chọn.'
                 }
               />
             )}
@@ -352,7 +355,7 @@ export function AdminModels() {
                         <li>Chia {nTrain} máy ngẫu nhiên thành <strong>5 phần</strong>, mỗi phần {foldSize} máy (giữ đều tỷ lệ 4 phân khúc).</li>
                         <li>
                           Lần 1: lấy phần 1 làm bài thi ({foldSize} máy), 4 phần còn lại ({nTrain - foldSize} máy) để học, rồi tính macro-F1 trên {foldSize} máy thi đó. Cách tính
-                          macro-F1 giống hệt phần test ở trên.
+                          macro-F1 giống phần test ở mục 2 bên dưới.
                         </li>
                         <li>Lặp lại 5 lần, mỗi lần một phần khác làm bài thi, ra <strong>5 điểm macro-F1</strong>.</li>
                         <li>
@@ -403,20 +406,20 @@ export function AdminModels() {
                         type="info"
                         showIcon
                         message="Vì sao có cả CV lẫn test?"
-                        description="CV dùng để chọn tham số (k, cách đo khoảng cách, trọng số phiếu): thử 64 tổ hợp, mỗi tổ hợp chấm bằng 5 lần như trên, tổ hợp nào trung bình cao nhất thì chọn. Vì tập học đã được dùng để chọn nên cần thêm tập thi giữ riêng để chấm lần cuối. CV và test gần nhau thì mô hình ổn định."
+                        description="CV dùng để chọn tham số (k, cách đo khoảng cách, trọng số phiếu): thử 64 tổ hợp, mỗi tổ hợp chấm bằng 5 lần như trên, tổ hợp nào trung bình cao nhất thì chọn. Vì tập học đã được dùng để chọn nên cần thêm tập thi giữ riêng để chấm lần cuối. CV và test gần nhau là dấu hiệu tích cực về khả năng áp dụng cho máy mới."
                       />
                     </div>
                   ),
                 },
             ]} />
-            <h4 style={{ marginTop: 28 }}>2. Chấm điểm cuối trên tập thi (test)</h4>
+            <h4 style={{ marginTop: 28 }}>2. Chấm điểm cuối trên tập thi (test)<CodeHint topic="testScore" /></h4>
             <div>
               <Alert
                 style={{ marginBottom: 12 }}
                 type="info"
                 showIcon
                 message={`Các số đếm dưới đây là trên ${testSupport} máy thi, không phải toàn bộ ${detail?.nSamples ?? ''} máy. Các máy còn lại là tập học nên không dùng để chấm điểm.`}
-                description={`Tổng số đoán đúng (TP) = ${f1Rows.map((r) => r.tp).join(' + ')} = ${f1Rows.reduce((a, r) => a + r.tp, 0)} trên ${testSupport} máy, tức đúng ${pct1(testSupport ? f1Rows.reduce((a, r) => a + r.tp, 0) / testSupport : 0)} (accuracy). macro-F1 thấp hơn accuracy khi có phân khúc yếu, vì macro-F1 coi mọi phân khúc ngang nhau còn accuracy bị các phân khúc đông che đi.`}
+                description={`Tổng số đoán đúng (TP) = ${f1Rows.map((r) => r.tp).join(' + ')} = ${f1Rows.reduce((a, r) => a + r.tp, 0)} trên ${testSupport} máy, tức đúng ${pct1(testSupport ? f1Rows.reduce((a, r) => a + r.tp, 0) / testSupport : 0)} (accuracy). macro-F1 thấp hơn accuracy khi có phân khúc yếu, vì macro-F1 coi mọi phân khúc ngang nhau còn accuracy chịu ảnh hưởng nhiều từ các phân khúc đông máy.`}
               />
               <Typography.Title level={5} style={{ marginTop: 0 }}>
                 Ma trận nhầm lẫn kèm tổng hàng và tổng cột
@@ -508,7 +511,7 @@ export function AdminModels() {
 
               <Typography.Title level={5}>Precision, Recall, F1 của từng phân khúc</Typography.Title>
               <p style={{ marginTop: 0 }}>
-                <strong>Precision</strong> = đoán đúng ÷ cộng cột. <strong>Recall</strong> = đoán đúng ÷ cộng hàng. Số lấy thẳng từ bảng ma trận ở trên. F1 của một phân khúc = 2 × Precision × Recall ÷ (Precision + Recall). macro-F1 = trung bình cộng F1 của {labels.length} phân khúc, mỗi phân khúc có trọng số bằng nhau, nên phân khúc ít máy không bị lớp đông át đi (khác accuracy).
+                <strong>Precision</strong> = đoán đúng ÷ cộng cột. <strong>Recall</strong> = đoán đúng ÷ cộng hàng. Số lấy thẳng từ bảng ma trận ở trên. F1 của một phân khúc = 2 × Precision × Recall ÷ (Precision + Recall). macro-F1 = trung bình cộng F1 của {labels.length} phân khúc, mỗi phân khúc có trọng số bằng nhau, nên phân khúc ít máy vẫn được tính ngang với phân khúc đông máy (khác accuracy).
               </p>
               <Table
                 size="small"
@@ -548,12 +551,12 @@ export function AdminModels() {
                 )}
               />
             </div>
-            <h4 style={{ marginTop: 28 }}>3. So với đường cơ sở (baseline)</h4>
+            <h4 style={{ marginTop: 28 }}>3. So với đường cơ sở (baseline)<CodeHint topic="baseline" /></h4>
             <Table
               size="small"
               pagination={false}
               dataSource={[
-                { key: 'knn', name: 'Mô hình kNN (đã tối ưu)', f1: metrics.test.f1_macro },
+                { key: 'knn', name: 'Mô hình kNN (tham số chọn bằng CV)', f1: metrics.test.f1_macro },
                 { key: 'dummy', name: 'Luôn đoán phân khúc đông nhất', f1: metrics.baseline.dummy_f1_macro }, // khớp DummyClassifier(strategy="most_frequent")
                 { key: 'rule', name: 'Luật đơn giản (rule-based)', f1: metrics.baseline.rule_f1_macro },
               ]}
@@ -587,8 +590,8 @@ export function AdminModels() {
                     style={{ marginBottom: 12 }}
                     type="info"
                     showIcon
-                    message={`Cách làm: không dùng thông số máy, cứ máy nào đưa vào cũng trả lời "${dummyName}" (phân khúc đông nhất trong tập học).`}
-                    description={`Đây là mốc sàn: một mô hình dở nhất mà vẫn không cần học gì. Nếu kNN không hơn mốc này thì kNN vô dụng. Cho "đoán" ${testSupport} máy thi thì cả ${testSupport} máy đều được gọi là ${dummyName}.`}
+                    message={`Cách làm: không dùng thông số máy, mọi máy đều được gán nhãn "${dummyName}" (phân khúc đông nhất trong tập học).`}
+                    description={`Đây là mốc so sánh tối thiểu, không cần học từ thông số máy. kNN phải vượt mốc này thì việc dùng mô hình mới có ý nghĩa. Áp dụng cho ${testSupport} máy thi thì cả ${testSupport} máy đều được gọi là ${dummyName}.`}
                   />
                   <ConfusionExplain labels={labels} cm={dummyCm} />
                   <Alert
@@ -596,7 +599,7 @@ export function AdminModels() {
                     type="success"
                     showIcon
                     message={`${dummyName} chiếm ${dummyRow?.rowSum ?? 0}/${testSupport} máy nên đoán đúng ${pct1(testSupport ? (dummyRow?.rowSum ?? 0) / testSupport : 0)} (accuracy). Nhưng ${labels.length - 1} phân khúc còn lại đúng 0 máy, F1 = 0, nên macro-F1 chỉ còn ${pct1(metrics.baseline.dummy_f1_macro)}.`}
-                    description="Đây chính là lý do dùng macro-F1 thay cho accuracy: accuracy khoảng một phần ba nghe không quá tệ, còn macro-F1 thấp hơn nhiều cho thấy mô hình này bỏ qua hoàn toàn 3 phân khúc."
+                    description="Đây chính là lý do dùng macro-F1 thay cho accuracy: accuracy khoảng một phần ba chưa phản ánh hết hạn chế, còn macro-F1 thấp hơn nhiều cho thấy cách làm này không nhận ra 3 phân khúc còn lại."
                   />
                 </div>
               )}
@@ -629,7 +632,7 @@ export function AdminModels() {
                         type="success"
                         showIcon
                         message={`Luật đạt macro-F1 ${pct1(metrics.baseline.rule_f1_macro)}, còn kNN đạt ${pct1(metrics.test.f1_macro)}: kNN hơn ${((metrics.test.f1_macro - metrics.baseline.rule_f1_macro) * 100).toFixed(1)} điểm %.`}
-                        description="Luật làm được khá vì phân khúc có quan hệ rõ với thông số, nhưng ngưỡng (120 Hz, 1,4 kg, CPU 70%) do người đặt cứng nên các máy gần ranh giới hay bị gọi nhầm. kNN thì so cả 11 thông số cùng lúc nên mềm hơn."
+                        description="Luật làm được khá vì phân khúc có quan hệ rõ với thông số, nhưng ngưỡng (120 Hz, 1,4 kg, CPU 70%) do người đặt cứng nên các máy gần ranh giới dễ bị xếp nhầm. kNN so sánh đồng thời cả 11 thông số nên không phụ thuộc vào vài ngưỡng cố định."
                       />
                     </>
                   ) : (

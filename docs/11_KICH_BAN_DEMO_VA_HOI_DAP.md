@@ -18,7 +18,7 @@
 |---|---|---|---|
 | 0–1 | Trang chủ: khối "Cách SmartLap hoạt động" + "Đáng tiền nhất tuần này" | "Người mua khó quy đổi nhu cầu thành cấu hình; bộ lọc cứng thì trả về 0 hoặc 80 kết quả. SmartLap còn tự xếp hạng máy đáng tiền nhất mỗi tuần theo điểm hiệu năng/giá." | C1 mục tiêu |
 | 1 | Trang Danh mục (`/laptops`), bấm banner "Không biết chọn gì? Để AI tư vấn" | "Từ danh mục lọc cứng, người dùng luôn có lối tắt sang tư vấn AI." | Điều hướng, UX |
-| 1–3 | Wizard, chọn "Chưa rõ" + Lập trình, Chơi game; ngân sách 18–22 tr | "Mô hình kNN phân lớp đang so nhu cầu với hàng trăm máy đã gán nhãn — 5/7 láng giềng là Gaming." | C2, trải nghiệm thông minh |
+| 1–3 | Wizard, chọn "Chưa rõ" + **chỉ tick** Chơi game; ngân sách 18–22 tr | "Mô hình kNN phân lớp đang so nhu cầu với hàng trăm máy đã gán nhãn — 4/7 láng giềng là Gaming, độ tin cậy 57%." | C2, trải nghiệm thông minh |
 | 3–5 | Kết quả, mở "Vì sao gợi ý?" | "Điểm phù hợp tính từ khoảng cách Euclidean có trọng số; đây là đóng góp của từng đặc trưng." | Giải thích được |
 | 5 | Kéo ưu tiên Di động lên 5, chạy lại | "Trọng số đổi → máy nặng tụt hạng. Cùng dữ liệu, khác người dùng, khác kết quả." | Cá nhân hóa |
 | 5–6 | 👎 "Quá nặng"; mở Chi tiết → xem % đáng tiền theo phân khúc + biểu đồ lịch sử giá → Laptop tương tự | "Phản hồi được ghi lại; trang chi tiết so máy này với trung vị phân khúc và giá qua thời gian; máy tương tự dùng kNN item-item." | Telemetry, minh bạch giá |
@@ -61,7 +61,7 @@ Sai lầm của mô hình ảnh hưởng trực tiếp người mua. Quy tắc �
 Người mua laptop mua rất thưa (vài năm một lần), ma trận người dùng–sản phẩm cực thưa và gặp vấn đề khởi đầu lạnh. Content-based dùng được ngay từ người dùng đầu tiên. Collaborative là hướng phát triển khi có đủ dữ liệu tương tác.
 
 **H11. Khi catalog lên hàng chục nghìn máy?**
-Brute force O(n·d) mỗi truy vấn; chuyển sang KD-tree / Ball-tree hoặc thư viện ANN. Với 1.000 máy hiện tại, brute force vẫn nhanh (chưa đo riêng độ trễ; NFR-01 đo cả luồng qua backend, p95 < 800 ms).
+Mô hình A hiện đã dùng KD-tree (scikit-learn tự chọn): trung vị khoảng 6 ms với 800 máy, khoảng 19 ms khi thử 80.000 máy (đo một lần, docs/21 mục 7). Lớn hơn nữa thì dùng thư viện tìm gần đúng (ANN). (Độ trễ cả luồng chưa đo ở quy mô này; NFR-01 đo cả luồng qua backend, p95 < 800 ms).
 
 **H12. Lời nguyền số chiều?**
 Mô hình A chỉ 11 đặc trưng (9 liên tục đã chuẩn hóa + 2 nhị phân), Mô hình B 16 đặc trưng; hãng máy đi vào dưới dạng `brand_tier` 1–5 chứ không one-hot — khoảng cách vẫn có ý nghĩa phân biệt.

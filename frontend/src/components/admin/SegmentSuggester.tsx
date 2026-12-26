@@ -5,6 +5,7 @@ import type { FormInstance } from 'antd';
 import { api } from '../../lib/api';
 import { segmentColors, t } from '../../theme/tokens';
 import { ConfidenceIndicator } from '../smart/ConfidenceIndicator';
+import { CodeHint } from './CodeHint';
 import { SegmentMathModal } from './SegmentMathModal';
 import type { MathView, SegmentPrediction } from './SegmentMathModal';
 
@@ -73,7 +74,7 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
       // Hiện đúng thông báo từ server thay vì đoán là lỗi ML service
       message.error(
         err?.response?.data?.error?.message ??
-          'Không gọi được mô hình. Kiểm tra dịch vụ ML có đang chạy không.'
+          'Dịch vụ dự đoán chưa phản hồi. Vui lòng kiểm tra dịch vụ ML rồi thử lại.'
       );
     } finally {
       setLoading(false);
@@ -86,6 +87,7 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
       <Button icon={<ExperimentOutlined />} onClick={suggest} loading={loading}>
         AI gợi ý phân khúc từ cấu hình
       </Button>
+      <CodeHint topic="predictFlow" />
 
       {pred && (
         <div style={{ marginTop: 10 }}>
@@ -173,7 +175,7 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
               type="warning"
               showIcon
               style={{ marginTop: 8 }}
-              message="Hệ thống chưa chắc chắn — hãy kiểm tra lại ô Phân khúc. Nếu để trống, máy sẽ vào hàng đợi cần xác minh."
+              message="Độ tin cậy dưới ngưỡng. Vui lòng kiểm tra lại ô Phân khúc; nếu để trống, máy sẽ vào hàng đợi “Cần xác minh”."
             />
           )}
         </div>

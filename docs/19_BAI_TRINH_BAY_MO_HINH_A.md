@@ -56,8 +56,8 @@ dữ liệu và tra cứu khi cần."
 - Vì sao chọn (docs/01 mục 3): (1) đề tài là khuyến nghị nên "tìm máy gần nhất" chính là kNN, dùng chung cho cả
   Mô hình A và B; (2) **giải thích được**, giao diện hiện luôn 7 máy đã bỏ phiếu; (3) dữ liệu nhỏ (1.000 máy);
   (4) thêm máy mới không cần học lại tham số.
-- **Nói thẳng:** trên dữ liệu dạng bảng, Random Forest/XGBoost thường chính xác ngang hoặc hơn. Nhóm **chưa chạy
-  so sánh** các mô hình đó trên dữ liệu này, nên **không được nói** "kNN chính xác hơn". Lý do chọn là hợp yêu cầu
+- **Nói thẳng:** trên dữ liệu dạng bảng, Random Forest chính xác hơn kNN: macro-F1 0,840 so với 0,780 ở cùng cách đo
+  (docs/21 mục 1), nên **không được nói** "kNN chính xác hơn". Lý do chọn là hợp yêu cầu
   giải thích và khuyến nghị.
 
 ---
@@ -211,7 +211,8 @@ test_f1_macro = f1_score(y_test, y_pred_test, average="macro")   # F1 từng l�
 | macro-F1 trên 200 máy giữ riêng | **0,787** | `metadata.json` → `test_metrics.f1_macro` |
 | Độ chính xác thường trên 200 máy | 0,85 | `metadata.json` → `report.accuracy` |
 | macro-F1 do GridSearch báo (CV) | 0,794 | hơi lạc quan: là điểm của "người thắng" trong 64 tổ hợp |
-| macro-F1 chạy lại trung thực 5 phần trên 1.000 máy | 0,773 | `ml-service/artifacts/evaluation.json` → `model_a.cv_f1_macro_mean` = 0,7729 (`evaluate.py`, chạy 27/09/2026; catalog không đổi từ đó); docs/15 mục 1.7. **Số nên dùng khi báo cáo** |
+| macro-F1 kiểm thử chéo 5 phần trên 1.000 máy, đúng mô hình đang dùng (k = 7, uniform) | **0,779** | mục 8, dòng baseline (0,7788 ± 0,0321); docs/21 mục 2. **Số nên dùng khi báo cáo** |
+| Cùng cách đo, cấu hình k = 15, distance | 0,773 | `evaluation.json` → 0,7729 (`evaluate.py:249`); **không phải** mô hình đang dùng |
 | Baseline đoán lớp đông nhất | 0,128 | `dummy_baseline` |
 | Baseline luật if-else | 0,632 | `rule_based_baseline` |
 
@@ -225,7 +226,7 @@ test_f1_macro = f1_score(y_test, y_pred_test, average="macro")   # F1 từng l�
 | ULTRABOOK (40) | 0 | 0 | 7 | 33 |
 
 - Recall CREATOR = 9 ÷ 24 = **0,375**; precision CREATOR = 9 ÷ 12 = 0,75.
-- Trên kiểm thử chéo 1.000 máy, recall CREATOR = 0,44 (49/120 máy CREATOR bị đoán thành GAMING). Hai con số khác nhau vì
+- Trên kiểm thử chéo 1.000 máy, recall CREATOR = 0,49 (46/120 máy CREATOR bị đoán thành GAMING). Hai con số khác nhau vì
   tập đo khác nhau; khi nói phải nêu rõ đang dùng số nào.
 - **Vì sao CREATOR ↔ GAMING nhầm:** hai nhóm có cấu hình phần cứng gần giống (GPU mạnh, RAM nhiều), khác nhau chủ yếu ở
   mục đích sử dụng (docs/15 mục 1.7). Đây là hạn chế đã biết, và là lý do có hàng đợi Duyệt nhãn.
@@ -318,7 +319,7 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 **H1. Vì sao dùng kNN mà không phải mô hình khác?**
 - Trả lời: dữ liệu nhỏ, cần giải thích được (hiển thị 7 máy đã bỏ phiếu), và kNN dùng chung cho cả xếp hạng ở Mô hình B.
 - Bằng chứng: docs/01 mục 3; giao diện Demo 1.
-- Hạn chế nói thẳng: chưa so với Random Forest/XGBoost trên dữ liệu này.
+- Hạn chế nói thẳng: Random Forest chính xác hơn trên dữ liệu này (0,840 so với 0,780 cùng cách đo, docs/21 mục 1).
 
 **H2. Vì sao k = 7?**
 - Trả lời: hệ thống thử k lẻ từ 1 đến 31, k = 7 có macro-F1 cao nhất (0,794).
@@ -349,7 +350,7 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 - Bằng chứng: `segment.service.ts:155`; Demo 2 (Helios 0051, 43%).
 
 **H8. Điểm yếu lớn nhất?**
-- Trả lời: CREATOR hay bị nhầm thành GAMING (14/24 trên tập giữ riêng; 49/120 trên kiểm thử chéo).
+- Trả lời: CREATOR hay bị nhầm thành GAMING (14/24 trên tập giữ riêng; 46/120 trên kiểm thử chéo).
 - Cách xử lý: hàng đợi Duyệt nhãn, xuất nhãn đã duyệt để huấn luyện lại.
 
 **H9. Dữ liệu lấy ở đâu? Nhãn do ai gán?**
@@ -396,9 +397,9 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 - [ ] Giải thích được "kNN là thuật toán, Euclidean là cách đo gần" bằng một câu.
 - [ ] Đọc được `PARAM_GRID` và nói 16 × 2 × 2 = 64, nhân 5 phần = 320 lần học.
 - [ ] Chỉ được trên ma trận nhầm lẫn ô nào là 0,375 (9 trên 24).
-- [ ] Nêu được ba số của macro-F1 (0,787 test; 0,794 GridSearch; 0,773 chạy lại) và biết khi nào dùng số nào.
+- [ ] Nêu được ba số của macro-F1 (0,787 test; 0,794 GridSearch; 0,779 kiểm thử chéo 1.000 máy) và biết khi nào dùng số nào.
 - [ ] Làm trôi chảy Demo 1 và Demo 2, kết thúc bằng nút **Hủy**.
-- [ ] Biết nói "chưa đo" với những gì chưa đo (so với Random Forest, xếp hạng 11 đặc trưng).
+- [ ] Nói được kết quả so với Random Forest và giới hạn của phép đo 11 đặc trưng (docs/21 mục 1, 5).
 - [ ] Chỉ được file nào chia 800/200 (`train.py:89`), file nào học (`classifier.py:50`), file nào dữ liệu (`catalog_vn.csv`).
 - [ ] Nói thẳng được "nhãn là dữ liệu tổng hợp" mà không bị lúng túng (mục 3b, H9).
 - [ ] Không nói "tập test đóng băng" (mục D0.7).
@@ -578,8 +579,8 @@ rồi chấm trên phần thi.
    nên recall CREATOR dao động tới ±0,15.
 3. **80/20 là điểm cân bằng hợp lý:** vẫn còn 800 máy để chọn tham số (kiểm thử chéo 5 phần chia 640/160, cũng là tỷ lệ 80/20), trong khi 200 máy thi cho con số dao động khoảng
    ±0,03. Tăng phần thi lên 30 đến 40% ổn định hơn chút nhưng bớt máy học, và không thấy lợi về điểm.
-4. **Con số 0,7866 của lần huấn luyện (seed 42) cao hơn trung bình 0,775 khoảng 0,011**, vẫn trong một độ lệch. Vì vậy khi báo cáo nên nêu thêm 0,773 (kiểm thử chéo 5 phần
-   trên cả 1.000 máy, `evaluate.py`) và nói rõ "dao động khoảng ±0,03".
+4. **Con số 0,7866 của lần huấn luyện (seed 42) cao hơn trung bình 0,775 khoảng 0,011**, vẫn trong một độ lệch. Vì vậy khi báo cáo nên nêu thêm 0,779 (kiểm thử chéo 5 phần
+   trên cả 1.000 máy, docs/21 mục 2) và nói rõ "dao động khoảng ±0,03".
 
 **Hạn chế nói thẳng:** thí nghiệm giữ k = 7 cố định (không chọn lại k cho từng tỷ lệ), mà k = 7 vốn được chọn trên chính dữ liệu này nên điểm hơi lạc quan; dữ liệu lại là dữ liệu tổng hợp.
 **Cách nói:** "80/20 là tỷ lệ chuẩn. Chúng em có kiểm tra lại: đổi sang 70/30 hay 60/40 điểm trung bình gần như giữ nguyên, chỉ khác độ ổn định; 80/20 đủ máy để học và đủ máy để chấm."

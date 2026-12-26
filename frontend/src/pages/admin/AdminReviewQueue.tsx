@@ -5,6 +5,7 @@ import { api } from '../../lib/api';
 import { segmentColors, t } from '../../theme/tokens';
 import { formatVnd } from '../../utils/format';
 import { ConfidenceIndicator } from '../../components/smart/ConfidenceIndicator';
+import { CodeHint } from '../../components/admin/CodeHint';
 import { SegmentMathModal } from '../../components/admin/SegmentMathModal';
 import type { MathView, SegmentPrediction } from '../../components/admin/SegmentMathModal';
 
@@ -123,7 +124,7 @@ export function AdminReviewQueue() {
       setDetail({ item, pred: r.data.data });
       setMathView({ type: 'vote' });
     } catch (err: any) {
-      message.error(err?.response?.data?.error?.message ?? 'Không tính được chi tiết. Kiểm tra dịch vụ ML có đang chạy không.');
+      message.error(err?.response?.data?.error?.message ?? 'Chưa tính được chi tiết. Vui lòng kiểm tra dịch vụ ML rồi thử lại.');
     } finally {
       setDetailLoading(null);
     }
@@ -144,7 +145,7 @@ export function AdminReviewQueue() {
           sameAsStored
             ? `Khớp với nhãn đang lưu (${name(item.segment)} ${pct(item.confidence ?? 0)}).`
             : `Nhãn đang lưu trong hàng đợi: ${name(item.segment)} ${item.confidence === null ? '' : pct(item.confidence)}` +
-              ` (do "${item.predictedBy ?? 'không rõ'}" dự đoán). Bảng dưới là TÍNH LẠI bằng mô hình đang dùng` +
+              ` (do "${item.predictedBy ?? 'không rõ'}" dự đoán). Bảng dưới được tính lại bằng mô hình đang dùng` +
               ` (${pred.modelVersion ?? 'không rõ'}) cho cùng cấu hình: ${name(pred.label)} ${pct(pred.proba)}.` +
               ' Hai kết quả có thể khác nhau nếu nhãn được tạo bởi phiên bản mô hình khác hoặc là dữ liệu mẫu.'
         }
@@ -201,7 +202,7 @@ export function AdminReviewQueue() {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0 }}>Duyệt nhãn phân khúc</h2>
+        <h2 style={{ margin: 0 }}>Duyệt nhãn phân khúc<CodeHint topic="review" /></h2>
         <Button icon={<DownloadOutlined />} onClick={exportLabels}>
           Xuất nhãn đã duyệt (CSV)
         </Button>
@@ -212,7 +213,7 @@ export function AdminReviewQueue() {
       </p>
 
       {!loading && items.length === 0 && (
-        <Empty description="Không có máy nào đang chờ xác minh — mọi nhãn hiện tại đều đáng tin cậy." />
+        <Empty description="Hiện không có máy nào đang chờ xác minh." />
       )}
 
       {items.length > 0 && (

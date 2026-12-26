@@ -172,7 +172,7 @@ Có sẵn biểu đồ "đường cong chọn k" trong `artifacts/<phiên bản>
 
 | Chỉ số | Giá trị | Giải thích |
 |---|---|---|
-| macro-F1 kiểm thử chéo 5 phần (`evaluate.py`) | **0,773** (±0,044) | Chạy lại trung thực trên cả 1.000 máy — **số nên dùng khi báo cáo** |
+| macro-F1 kiểm thử chéo 5 phần (`evaluate.py`) | **0,773** (±0,044) | Cấu hình k = 15, distance. Với **mô hình đang dùng** (k = 7, uniform) là **0,779** (±0,032) — **số nên dùng khi báo cáo** (docs/21 mục 2) |
 | macro-F1 trên tập test giữ riêng 20% | **0,787** | Máy mô hình chưa từng thấy |
 | macro-F1 do GridSearch báo (`train.py`) | 0,794 | Hơi **lạc quan** (là điểm của "người thắng" trong nhiều tổ hợp) — chỉ để tham khảo |
 | Baseline đoán lớp đông nhất (Dummy) | 0,128 | kNN vượt **+0,658** |
@@ -182,7 +182,7 @@ Có sẵn biểu đồ "đường cong chọn k" trong `artifacts/<phiên bản>
 vẫn đúng phần lớn nhưng bỏ sót hẳn CREATOR (lớp ít mẫu). macro-F1 tính F1 *riêng từng lớp* rồi lấy
 trung bình đều nên phạt đúng chỗ đó.
 
-Theo từng lớp (kiểm thử chéo, 1.000 máy):
+Theo từng lớp (kiểm thử chéo, 1.000 máy, `evaluate.py` với k = 15, distance; với k = 7 đang dùng, recall CREATOR là 0,49):
 
 | Phân khúc | Số máy | Precision | Recall | Nhận xét |
 |---|---|---|---|---|
@@ -226,12 +226,12 @@ Có test chặn lỗi này: `ml-service/tests/test_classifier.py` (`test_scaler_
 3. **Vì sao k = 7?** Không đoán — thử k = 1…31 bằng kiểm thử chéo, k = 7 cho macro-F1 cao nhất; có
    đường cong chọn k làm bằng chứng.
 4. **Làm sao biết không chỉ "đoán đúng nhờ may"?** So với 2 baseline (đoán lớp đông: 0,128; luật
-   if-else: 0,632); kNN đạt 0,773–0,787.
+   if-else: 0,632); kNN đạt 0,779–0,787.
 5. **Vì sao không đưa giá vào?** Để mô hình học theo *cấu hình*, không theo *giá* (quyết định D-04).
 6. **Khi AI không chắc thì sao?** Độ tin cậy < 0,6 → NEEDS_REVIEW, người xác nhận; nhãn người đã
    duyệt được **tự bảo vệ** (hàm `isHumanDecided` ở `segment.service.ts`): sửa máy sau đó mô hình không ghi đè; hệ thống
    không còn ô "khóa nhãn" riêng.
-7. **Hạn chế?** CREATOR ↔ GAMING nhầm lẫn (recall CREATOR 0,44); dữ liệu là **tổng hợp có logic**,
+7. **Hạn chế?** CREATOR ↔ GAMING nhầm lẫn (recall CREATOR 0,49 khi kiểm thử chéo, 0,375 trên 200 máy giữ riêng); dữ liệu là **tổng hợp có logic**,
    chưa phải catalog thu thập thật (xem `docs/14_KET_QUA_THUC_NGHIEM.md` mục 7).
 
 ## 1.10 Gợi ý khung slide (5–6 slide)

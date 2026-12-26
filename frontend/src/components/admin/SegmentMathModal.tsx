@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Alert, Button, Modal, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { segmentColors, t } from '../../theme/tokens';
+import { CodeHint } from './CodeHint';
 
 /** Số liệu trung gian ML trả kèm mỗi dự đoán (ml-service/app/models/segment_explain.py): cách chuẩn hóa, z-score và các láng giềng. */
 export interface SegmentExplain {
@@ -193,7 +194,7 @@ function NeighborMath({
         description={`Máy láng giềng #${index + 1}${explain.neighbors_name ? ` (${explain.neighbors_name[index]})` : ''} là một trong ${explain.model.n_train} máy mô hình đã ghi nhớ khi huấn luyện, nhãn ${segName(neighbor.label)}.`}
       />
 
-      <Typography.Title level={5}>Bước 1. Đổi 11 thông số của máy đang nhập sang z-score</Typography.Title>
+      <Typography.Title level={5}>Bước 1. Đổi 11 thông số của máy đang nhập sang z-score<CodeHint topic="zscore" /></Typography.Title>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
         Để các cột cùng một thước đo (GB, kg, Hz không so trực tiếp được), mỗi cột đổi thành z = (giá trị − TB) ÷ ĐLC. RAM và SSD lấy log₂ trước. Trung bình và độ lệch chuẩn được
         tính từ {explain.model.n_train} máy huấn luyện, lưu trong mô hình.
@@ -202,6 +203,7 @@ function NeighborMath({
 
       <Typography.Title level={5} style={{ marginTop: 20 }}>
         Bước 2. So với máy #{index + 1}: hiệu từng cột rồi cộng lại
+        <CodeHint topic="distance" />
       </Typography.Title>
       <DistanceBreakdown explain={explain} index={index} neighbor={neighbor} />
     </div>
@@ -508,7 +510,7 @@ function VoteMath({
         }
       />
 
-      <Typography.Title level={5}>Bước 1. Chuẩn hóa 11 thông số của máy đang nhập (z-score)</Typography.Title>
+      <Typography.Title level={5}>Bước 1. Chuẩn hóa 11 thông số của máy đang nhập (z-score)<CodeHint topic="zscore" /></Typography.Title>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
         Để các cột cùng một thước đo (GB, kg, Hz không so trực tiếp được), mỗi cột đổi thành z = (giá trị − TB) ÷ ĐLC. RAM và SSD lấy log₂ trước. Trung bình và độ lệch chuẩn được tính từ{' '}
         {explain.model.n_train} máy huấn luyện, lưu trong mô hình.
@@ -517,6 +519,7 @@ function VoteMath({
 
       <Typography.Title level={5} style={{ marginTop: 20 }}>
         Bước 2. Đo khoảng cách tới {explain.model.n_train} máy đã ghi nhớ, giữ {k} máy gần nhất
+        <CodeHint topic="distance" />
       </Typography.Title>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
         Với mỗi máy trong {explain.model.n_train} máy: lấy hiệu từng cột (đã chuẩn hóa),{' '}
@@ -534,17 +537,19 @@ function VoteMath({
           style={{ marginTop: 8 }}
           type="info"
           showIcon
-          message="Láng giềng #1 cách 0.0000: máy này đã nằm trong dữ liệu huấn luyện, nên nó tự bỏ một phiếu cho chính mình (kết quả dễ hơn so với máy mới hoàn toàn)."
+          message="Láng giềng #1 cách 0.0000: máy này đã nằm trong dữ liệu huấn luyện, nên có một phiếu đến từ chính nó. Độ tin cậy vì vậy có thể cao hơn so với một máy hoàn toàn mới."
         />
       )}
 
       <Typography.Title level={5} style={{ marginTop: 20 }}>
         Bước 3. Mỗi láng giềng bỏ phiếu
+        <CodeHint topic="vote" />
       </Typography.Title>
       <Table size="small" pagination={false} dataSource={voteRows} columns={voteColumns} />
 
       <Typography.Title level={5} style={{ marginTop: 20 }}>
         Bước 4. Đếm phiếu ra xác suất
+        <CodeHint topic="probability" />
       </Typography.Title>
       <Table
         size="small"
@@ -572,6 +577,7 @@ function VoteMath({
 
       <Typography.Title level={5} style={{ marginTop: 20 }}>
         Bước 5. So với ngưỡng tin cậy
+        <CodeHint topic="threshold" />
       </Typography.Title>
       <Table
         size="small"

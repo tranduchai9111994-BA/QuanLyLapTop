@@ -106,10 +106,10 @@ Mỗi câu hỏi trả lời theo khuôn **5 phần**, ngắn gọn:
 | 2 | **Trả lời 1–2 câu** | Ngắn, nói được thành lời |
 | 3 | **Bằng chứng** | Con số thật + `file:dòng` (hoặc ảnh `k_curve.png`, ma trận nhầm lẫn…) |
 | 4 | **Ví dụ minh họa** | 1 máy/1 tình huống cụ thể |
-| 5 | **Hạn chế nói thẳng** | Điểm yếu thật (vd CREATOR↔GAMING recall 0,44; dữ liệu tổng hợp) |
+| 5 | **Hạn chế nói thẳng** | Điểm yếu thật (vd CREATOR↔GAMING recall 0,49; dữ liệu tổng hợp) |
 
 Quy tắc: **không bịa số**; số nào cũng phải truy được về artifact/code; nói rõ khi có hai con số khác
-cách tính (vd macro-F1 0,773 do `evaluate.py` vs 0,794 do `train.py`). Mời người học **tự trả lời trước**
+cách tính (vd macro-F1 0,779 do kiểm thử chéo trên 1.000 máy vs 0,794 do `train.py`). Mời người học **tự trả lời trước**
 rồi mình góp ý. Câu hỏi hội đồng đã soạn cho từng mô hình nằm ở `15_HUONG_DAN_3_THANH_VIEN.md`.
 
 ---

@@ -457,8 +457,8 @@ lẫn phần chấm → k=1 điểm cao ảo), nên không dùng. Phải đợi 
 ### 7.5 Chi phí khi n tăng
 
 kNN dự đoán phải đo khoảng cách đến **mọi** máy: ~n × 11 phép tính. n=800 → ~9 nghìn; n=8000 → ~88 nghìn
-phép tính mỗi lần dự đoán — vẫn tức thì với máy tính hiện nay. Khi lên hàng triệu mới phải dùng cấu trúc
-chỉ mục (KD-tree/BallTree, hoặc xấp xỉ như FAISS) thay vì so hết. Việc **huấn luyện** (GridSearch) mới
+phép tính mỗi lần dự đoán — vẫn tức thì với máy tính hiện nay. Đó là cách hiểu về mặt ý tưởng; thực tế scikit-learn (`algorithm="auto"`)
+đang tự chọn cấu trúc chỉ mục KD-tree nên không phải so hết, kết quả vẫn y như so hết. Dữ liệu rất lớn thì dùng tìm xấp xỉ như FAISS. Việc **huấn luyện** (GridSearch) mới
 chậm đi rõ: 320 lần học × dữ liệu gấp 10.
 
 ### 7.6 Tóm tắt trả lời hội đồng (30 giây)

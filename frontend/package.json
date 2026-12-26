@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint && node scripts/check-no-hardcoded-colors.mjs",
+    "lint": "node scripts/check-no-hardcoded-colors.mjs && node scripts/check-code-map.mjs && oxlint",
+    "check:code-map": "node scripts/check-code-map.mjs --list",
     "preview": "vite preview"
   },
   "dependencies": {

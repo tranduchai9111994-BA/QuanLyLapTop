@@ -35,7 +35,8 @@
 
 | Chỉ số | Giá trị | Mục tiêu | Đạt? |
 |---|---|---|---|
-| macro-F1 (5-fold CV trên cả 1.000 máy, `evaluation.json`) | **0,773** (± 0,044) | — | — |
+| macro-F1 (5-fold CV trên cả 1.000 máy, đúng mô hình đang dùng k = 7, uniform; docs/21 mục 2) | **0,779** (± 0,032) | — | — |
+| macro-F1 (5-fold CV, `evaluation.json`, cấu hình k = 15, distance) | 0,773 (± 0,044) | — | — (không phải mô hình đang dùng) |
 | macro-F1 CV do GridSearch báo (5 phần trên 800 máy học, k = 7) | 0,794 (± 0,046) | — | — (hơi lạc quan: là điểm của bộ thắng trong 64 tổ hợp) |
 | macro-F1 trên tập test 20% (200 máy giữ riêng, seed 42) | **0,787** | ≥ 0,75 | ✅ |
 | Vượt baseline đa số (Dummy) | **+0,658** | ≥ 0,30 | ✅ |
@@ -48,7 +49,7 @@ thực tế (như bộ 1.000 máy hiện tại), kNN **vượt luật +0,155** (
 cứng chỉ hiệu quả khi ranh giới rõ ràng, còn kNN học được ranh giới mờ. Tham số `k` tối ưu ở mức 7–9
 (không phải k = 1), cho thấy mô hình không overfit vào các điểm huấn luyện.
 
-Confusion matrix (5-fold CV) cho thấy nhầm lẫn tập trung ở **CREATOR ↔ GAMING** (49/120 máy CREATOR
+Confusion matrix (5-fold CV, `evaluation.json`, k = 15, distance; với k = 7 đang dùng là 46/120 và recall 0,492) cho thấy nhầm lẫn tập trung ở **CREATOR ↔ GAMING** (49/120 máy CREATOR
 bị đoán thành GAMING, recall CREATOR chỉ 0,442; trên 200 máy giữ riêng là 9/24 = 0,375) — đây là hạn chế đã biết và chấp nhận được: hai
 phân khúc này dùng cấu hình phần cứng gần giống nhau, chỉ khác mục đích sử dụng, nên ranh giới giữa
 chúng trong dữ liệu thật cũng mờ tương tự (một máy RTX mạnh vừa chơi game vừa dựng phim tốt).
