@@ -1,10 +1,9 @@
 import 'dotenv/config';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../src/lib/prisma';
 import { toJson } from '../src/lib/json';
 
-const prisma = new PrismaClient();
 const DATA_DIR = join(process.cwd(), '..', 'data');
 
 /** Sinh phien tu van gia lap tu persona (docs/03 §6) de dashboard/man phan hoi co du lieu khi demo.

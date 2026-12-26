@@ -3,11 +3,10 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { parse } from 'csv-parse/sync';
 import bcrypt from 'bcryptjs';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../src/lib/prisma';
 import { computePpi, computeIndices } from '../src/modules/laptops/laptops.service';
 import { toJson } from '../src/lib/json';
 
-const prisma = new PrismaClient();
 const DATA_DIR = join(process.cwd(), '..', 'data');
 
 function readCsv(path: string): Record<string, string>[] {

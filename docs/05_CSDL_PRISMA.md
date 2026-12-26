@@ -26,7 +26,10 @@ export const PIN_ACTIONS = ['PIN', 'BAN'] as const;
 ## 2. Schema (`backend/prisma/schema.prisma`, đầy đủ 16 model)
 
 ```prisma
-generator client { provider = "prisma-client-js" }
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client" // không dùng file .dll.node, vì file này bị Smart App Control của Windows chặn
+}
 datasource db { provider = "sqlserver"; url = env("DATABASE_URL") }
 
 model User {

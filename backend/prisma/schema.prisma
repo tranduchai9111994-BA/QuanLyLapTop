@@ -1,5 +1,8 @@
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client-js"
+  // "client": truy vấn chạy bằng WebAssembly + driver JavaScript (src/lib/prisma.ts), không nạp file
+  // query_engine-windows.dll.node chưa ký số, là file bị Smart App Control của Windows chặn.
+  engineType = "client"
 }
 
 datasource db {
