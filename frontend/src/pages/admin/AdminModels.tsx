@@ -460,7 +460,7 @@ export function AdminModels() {
                         fontWeight: row.label === c.key || row.label === 'sum' ? 700 : 400, // đường chéo (đoán đúng) và hàng cộng cột in đậm
                       },
                     }),
-                    render: (_: unknown, row: { vals: number[] }) => row.vals[j],
+                    render: (_: unknown, row: any) => row.vals[j],
                   })),
                   { title: 'Cộng hàng', dataIndex: 'total', align: 'right' as const, className: 'tabular-nums', render: (v: number) => <strong>{v}</strong> },
                 ]}
@@ -552,7 +552,7 @@ export function AdminModels() {
               />
             </div>
             <h4 style={{ marginTop: 28 }}>3. So với đường cơ sở (baseline)<CodeHint topic="baseline" /></h4>
-            <Table
+            <Table<{ key: string; name: string; f1: number }>
               size="small"
               pagination={false}
               dataSource={[

@@ -163,7 +163,7 @@ export function AdminPrices() {
         percent: bulkPercent,
         brandId: bulkBrand,
         dryRun,
-      });
+      }, { timeout: 120_000 }); // đổi giá ~1.000 máy mất khoảng 12 giây, vượt mức chờ chung 10 giây
       if (dryRun) {
         setBulkPreview(r.data.data);
       } else {

@@ -61,7 +61,7 @@ Sai lầm của mô hình ảnh hưởng trực tiếp người mua. Quy tắc �
 Người mua laptop mua rất thưa (vài năm một lần), ma trận người dùng–sản phẩm cực thưa và gặp vấn đề khởi đầu lạnh. Content-based dùng được ngay từ người dùng đầu tiên. Collaborative là hướng phát triển khi có đủ dữ liệu tương tác.
 
 **H11. Khi catalog lên hàng chục nghìn máy?**
-Mô hình A hiện đã dùng KD-tree (scikit-learn tự chọn): trung vị khoảng 6 ms với 800 máy, khoảng 19 ms khi thử 80.000 máy (đo một lần, docs/21 mục 7). Lớn hơn nữa thì dùng thư viện tìm gần đúng (ANN). (Độ trễ cả luồng chưa đo ở quy mô này; NFR-01 đo cả luồng qua backend, p95 < 800 ms).
+Mô hình A đã dùng KD-tree (scikit-learn tự chọn): trung vị khoảng 6 ms với 800 máy, khoảng 8 đến 19 ms khi thử 80.000 máy (hai lần đo, docs/21 mục 7). Mô hình B vẫn so lần lượt từng máy (brute force) vì dùng khoảng cách tự viết, nên cần lọc cứng ở backend trước để thu hẹp số máy; chưa đo Mô hình B ở quy mô này. Lớn hơn nữa thì dùng thư viện tìm gần đúng (ANN). (Độ trễ cả luồng chưa đo ở quy mô này; NFR-01 đo cả luồng qua backend, p95 < 800 ms).
 
 **H12. Lời nguyền số chiều?**
 Mô hình A chỉ 11 đặc trưng (9 liên tục đã chuẩn hóa + 2 nhị phân), Mô hình B 16 đặc trưng; hãng máy đi vào dưới dạng `brand_tier` 1–5 chứ không one-hot — khoảng cách vẫn có ý nghĩa phân biệt.

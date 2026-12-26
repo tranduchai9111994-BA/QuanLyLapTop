@@ -204,7 +204,7 @@ python -m app.analysis_a.feature_study
 
 Máy Đồ họa bị nhầm thường có màn hình gần giống máy Gaming.
 
-**Nhóm đã thử 3 cách khắc phục:**
+**Nhóm đã thử nhiều cách khắc phục; bảng nêu hai cách tiêu biểu, so với giữ nguyên:**
 
 | Cách | macro-F1 | Nhận ra Đồ họa | Nhận ra Gaming |
 |---|---|---|---|
@@ -230,11 +230,11 @@ python -m app.analysis_a.creator_errors
    Ví dụ giả định: máy 480 Hz nhưng card tích hợp yếu vẫn được **7/7 phiếu Gaming**. Khoảng cách trung bình tới 7 máy là 5,72, trong khi 99% máy đã học
    chỉ ở mức 2,53 trở xuống. **Hệ thống hiện chưa cảnh báo trường hợp này.** Hướng cải tiến: khoảng cách trung bình lớn hơn 2,53 thì chuyển sang xác minh.
 2. **Thiếu tần số quét.** Hệ thống điền mặc định 60 Hz. Nếu *mọi* máy đều thiếu thì tỷ lệ đúng giảm từ 83% xuống 76%. Nên nhập đủ tần số quét, nhất là máy Gaming.
-3. **Suy phân khúc từ hoạt động ở Wizard.** Đầu vào là một "máy tưởng tượng" ghép từ các mức trung bình, nên **không được lấy 0,787 làm điểm của bước này**.
+3. **Suy phân khúc từ hoạt động ở Wizard.** Đầu vào là một "máy tưởng tượng" ghép từ trung vị và các phân vị của từng cột, nên **không được lấy 0,787 làm điểm của bước này**.
    Chọn *Lập trình + Chơi game* ra Văn phòng 5/7; chỉ chọn *Chơi game* mới ra Gaming 4/7 (57%).
 4. **Dữ liệu là tổng hợp.** Mọi điểm số cho biết mô hình khôi phục công thức gán nhãn tốt đến đâu, chưa phải độ chính xác ngoài thị trường.
 
-**Tốc độ:** trung vị khoảng 6 mili giây mỗi máy với 800 máy đã học; thử nhân lên 80.000 máy khoảng 19 mili giây (đo một lần trên máy của nhóm, chỉ tính phần mô hình).
+**Tốc độ:** trung vị khoảng 6 mili giây mỗi máy với 800 máy đã học; thử nhân lên 80.000 máy khoảng 8 đến 19 mili giây (hai lần đo trên máy của nhóm, dao động theo tải máy, chỉ tính phần mô hình).
 Với cấu hình hiện tại, scikit-learn tự chọn cấu trúc `kd_tree`, không so lần lượt với từng máy.
 
 ---

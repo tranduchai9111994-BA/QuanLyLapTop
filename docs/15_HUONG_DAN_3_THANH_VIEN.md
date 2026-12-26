@@ -172,7 +172,7 @@ Có sẵn biểu đồ "đường cong chọn k" trong `artifacts/<phiên bản>
 
 | Chỉ số | Giá trị | Giải thích |
 |---|---|---|
-| macro-F1 kiểm thử chéo 5 phần (`evaluate.py`) | **0,773** (±0,044) | Cấu hình k = 15, distance. Với **mô hình đang dùng** (k = 7, uniform) là **0,779** (±0,032) — **số nên dùng khi báo cáo** (docs/21 mục 2) |
+| macro-F1 kiểm thử chéo 5 phần (`evaluate.py`) | **0,773** (±0,044) | Cấu hình k = 15, distance. Với **mô hình đang dùng** (k = 7, uniform) là **0,779** (±0,032) — **số nêu kèm 0,787 khi báo cáo** (docs/21 mục 2) |
 | macro-F1 trên tập test giữ riêng 20% | **0,787** | Máy mô hình chưa từng thấy |
 | macro-F1 do GridSearch báo (`train.py`) | 0,794 | Hơi **lạc quan** (là điểm của "người thắng" trong nhiều tổ hợp) — chỉ để tham khảo |
 | Baseline đoán lớp đông nhất (Dummy) | 0,128 | kNN vượt **+0,658** |

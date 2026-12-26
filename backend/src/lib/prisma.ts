@@ -8,4 +8,9 @@ import { PrismaMssql } from '@prisma/adapter-mssql';
 //
 // Ket noi SQL Server qua driver JavaScript (adapter) thay cho file query_engine-windows.dll.node:
 // file do khong co chu ky so nen bi Smart App Control cua Windows chan.
-export const prisma = new PrismaClient({ adapter: new PrismaMssql(process.env.DATABASE_URL ?? '') });
+// Prisma 6 (engine client) gioi han ca $transaction([...]) trong 5 giay; dieu chinh gia hang loat ~1000 may
+// (hon 4000 cau SQL) co the vuot, va khi qua han driver mssql nem loi lam sap tien trinh -> noi thoi han.
+export const prisma = new PrismaClient({
+  adapter: new PrismaMssql(process.env.DATABASE_URL ?? ''),
+  transactionOptions: { maxWait: 10_000, timeout: 120_000 },
+});

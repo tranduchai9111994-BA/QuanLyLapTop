@@ -211,7 +211,7 @@ test_f1_macro = f1_score(y_test, y_pred_test, average="macro")   # F1 từng l�
 | macro-F1 trên 200 máy giữ riêng | **0,787** | `metadata.json` → `test_metrics.f1_macro` |
 | Độ chính xác thường trên 200 máy | 0,85 | `metadata.json` → `report.accuracy` |
 | macro-F1 do GridSearch báo (CV) | 0,794 | hơi lạc quan: là điểm của "người thắng" trong 64 tổ hợp |
-| macro-F1 kiểm thử chéo 5 phần trên 1.000 máy, đúng mô hình đang dùng (k = 7, uniform) | **0,779** | mục 8, dòng baseline (0,7788 ± 0,0321); docs/21 mục 2. **Số nên dùng khi báo cáo** |
+| macro-F1 kiểm thử chéo 5 phần trên 1.000 máy, đúng mô hình đang dùng (k = 7, uniform) | **0,779** | mục 8, dòng baseline (0,7788 ± 0,0321); docs/21 mục 2. **Nêu kèm số chính 0,787 khi báo cáo** |
 | Cùng cách đo, cấu hình k = 15, distance | 0,773 | `evaluation.json` → 0,7729 (`evaluate.py:249`); **không phải** mô hình đang dùng |
 | Baseline đoán lớp đông nhất | 0,128 | `dummy_baseline` |
 | Baseline luật if-else | 0,632 | `rule_based_baseline` |

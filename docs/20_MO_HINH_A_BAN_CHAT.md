@@ -212,7 +212,7 @@ Sau chuẩn hóa **mọi cột có quyền ngang nhau**: kNN không biết cột
 
 Hai máy giống nhau ở 8 cột, chỉ **một cột nhị phân khác nhau** (`srgb_100`) đã chiếm gần một phần ba khoảng cách. Hệ quả:
 - Cột nhị phân khác nhau tạo "bước nhảy" bằng đúng 1 (cỡ một độ lệch chuẩn), nên không bị bỏ qua.
-- Hai cột có thể **nói cùng một chuyện** (ví dụ `screen_inch` và `ppi`) sẽ bị tính hai lần; tôi chưa đo mức tương quan này.
+- Hai cột có thể **nói cùng một chuyện** (ví dụ `screen_inch` và `ppi`) có thể bị tính hai lần. Đã đo (docs/21 mục 5): cặp `screen_inch` và `ppi` chỉ tương quan yếu (−0,30); trùng nhiều nhất là `weight_kg`, `gpu_dedicated` và `gpu_score` (0,84 đến 0,93).
 
 Số đo thật về độ quan trọng của từng thứ (chạy `run_ablation` trong `ablation.py` trên 800 máy học, k=7, uniform,
 euclidean, kiểm thử chéo 5 phần, macro-F1; chạy lại cho bài này, không ghi file):
@@ -385,7 +385,7 @@ Ma trận nhầm lẫn trên 200 máy thi (hàng = nhãn thật, cột = hệ th
 Trong 24 máy CREATOR chỉ đoán trúng 9; **14 máy bị đoán nhầm thành GAMING**. Ba lớp kia đều từ 0,83 trở lên. Điểm 0,787 trung bình che mất điều này;
 macro-F1 (mỗi lớp 25%) làm lộ ra điều mà accuracy không thấy.
 
-Nguyên nhân khả dĩ (là **giả thuyết**, chưa kiểm chứng riêng): CREATOR chỉ ~96 máy học (12%) và cấu hình giống GAMING (GPU mạnh, màn chuẩn màu),
+Nguyên nhân (đã thử nghiệm thêm ở docs/21 mục 6: do cả ít máy lẫn cấu hình chồng lấn): CREATOR chỉ ~96 máy học (12%) và cấu hình giống GAMING (GPU mạnh, màn chuẩn màu),
 nên hàng xóm quanh một máy CREATOR hay có nhiều GAMING; khớp với việc k lớn làm lớp nhỏ thiệt ở mục 5.
 Cần nói trước với hội đồng: mô hình **tốt ở ba lớp đông, yếu ở CREATOR**, và hướng cải thiện là thêm máy CREATOR hoặc đặc trưng phân biệt CREATOR/GAMING.
 
@@ -489,7 +489,7 @@ Cả 3 giá trị (7, uniform, euclidean) được đọc từ `model.joblib`; x
 | kNN vs Euclidean | kNN = **thuật toán** (hỏi hàng xóm). Euclidean = **thước đo** nó dùng. Thay thước, thuật toán không đổi |
 | Tham số vs siêu tham số | Tham số: máy tự học. Siêu tham số (k, metric, weights): người đặt, phải thử để chọn |
 | Huấn luyện vs dự đoán | kNN "huấn luyện" chỉ cất dữ liệu; mọi việc nặng làm lúc dự đoán |
-| CV macro-F1 (0,794) vs test macro-F1 (0,787) | CV dùng để **chọn** tham số (trên 800); test là điểm **chấm cuối** trên 200 máy chưa thấy. Hai số gần nhau → không quá khớp |
+| CV macro-F1 (0,794) vs test macro-F1 (0,787) | CV dùng để **chọn** tham số (trên 800); test là điểm **chấm cuối** trên 200 máy chưa thấy. Hai số gần nhau → chưa thấy dấu hiệu quá khớp rõ rệt |
 | `n_neighbors` (k) vs `n_samples` | k = số láng giềng hỏi (7). n = số máy trong "danh bạ" (800) |
 | k lẻ để làm gì | Hạn chế hòa phiếu; không đảm bảo hết hòa khi có 4 lớp |
 
