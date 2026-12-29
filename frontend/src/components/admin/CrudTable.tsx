@@ -22,6 +22,8 @@ export interface CrudField {
   step?: number;
   /** Số lớn: hiện dấu "." ngăn cách hàng nghìn (17180000 -> 17.180.000), chỉ ảnh hưởng hiển thị. */
   thousands?: boolean;
+  /** Số chữ số thập phân tối đa hiện trong bảng (79.7297 -> 79,7). Form Sửa, Excel và CSDL vẫn giữ số đầy đủ. */
+  tableDecimals?: number;
   /** Chú thích nhỏ dưới ô nhập. */
   help?: string;
   /** Tự tính giá trị hiện trong bảng từ cả dòng (khi giá trị không nằm ở `row[key]`). Nếu trả về
@@ -235,8 +237,8 @@ export function CrudTable({
             ? f.tableValue(row)
             : f.type === 'boolean'
               ? (v ? 'Có' : 'Không')
-              : f.thousands
-                ? formatNumber(v, 0)
+              : f.thousands || f.tableDecimals !== undefined
+                ? formatNumber(v, f.tableDecimals ?? 0)
                 : f.type === 'select'
                 ? (f.options?.find((o) => o.value === v)?.label ?? v)
                 : v,

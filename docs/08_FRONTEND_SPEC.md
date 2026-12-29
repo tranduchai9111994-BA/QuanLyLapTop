@@ -118,7 +118,7 @@ Bố cục ≥ 992 px (lg): cột trái danh sách thẻ, cột phải panel dí
 `CrudTable` (07 §7.13) quản lý danh sách hãng (Tên hãng, Mức uy tín `tier` 1–5 — dùng làm đặc trưng `brand_tier` của Mô hình B): tìm kiếm client-side, thêm/sửa qua Modal form, xuất/nhập Excel.
 
 ## 14. Benchmark CPU / GPU `/admin/benchmarks/cpu`, `/admin/benchmarks/gpu`
-- 2 route riêng, cùng dùng `CrudTable` với các trường chung: Mã tra cứu (pattern), Tên hiển thị, Điểm PassMark thô, Điểm chuẩn hoá (0–100), Nguồn tra cứu, Ngày tra. GPU có thêm "Card rời" (boolean) và "VRAM (GB)".
+- 2 route riêng, cùng dùng `CrudTable` với các trường chung: Mã tra cứu (pattern), Tên hiển thị, Điểm PassMark thô, Điểm chuẩn hoá (0–100; bảng hiện 1 chữ số thập phân, form Sửa/Excel/CSDL giữ số đầy đủ), Nguồn tra cứu, Ngày tra. GPU có thêm "Card rời" (boolean) và "VRAM (GB)".
 - Khi **sửa** một điểm đã có (không áp dụng lúc thêm mới): `renderFormExtra` hiện `Alert type="warning"` — **"Thay đổi điểm sẽ ảnh hưởng mọi máy dùng linh kiện này"** kèm mô tả về việc cập nhật lại `performanceIdx`/`valueIdx` của toàn bộ laptop gắn linh kiện đó.
 
 ## 15. Laptop `/admin/laptops`
