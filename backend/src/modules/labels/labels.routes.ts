@@ -41,11 +41,11 @@ labelsRouter.get('/review-queue', requireAuth, requireRole('STAFF', 'ADMIN'), as
 });
 
 // Xuất nhãn đã duyệt ra CSV để chép vào dữ liệu huấn luyện Mô hình A. Mặc định chỉ lấy nhãn do người
-// quyết định (ADMIN/RETAILER); `?all=1` lấy thêm nhãn do mô hình tự gán đủ tin cậy (dễ tự củng cố sai).
+// quyết định (ADMIN/RETAILER, hoặc có `verifiedById`: người chọn trùng dự đoán nên nguồn ghi MODEL); `?all=1` lấy thêm nhãn do mô hình tự gán đủ tin cậy (dễ tự củng cố sai).
 labelsRouter.get('/export', requireAuth, requireRole('ADMIN'), async (req, res, next) => {
   try {
     const rows = await prisma.segmentLabel.findMany({
-      where: { status: 'VERIFIED', ...(req.query.all === '1' ? {} : { source: { in: ['ADMIN', 'RETAILER'] } }) },
+      where: { status: 'VERIFIED', ...(req.query.all === '1' ? {} : { OR: [{ source: { in: ['ADMIN', 'RETAILER'] } }, { verifiedById: { not: null } }] }) },
       orderBy: { laptopId: 'asc' },
       include: { laptop: { include: { brand: true, cpu: true, gpu: true } } },
     });

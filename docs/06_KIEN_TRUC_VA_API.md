@@ -115,7 +115,7 @@ Tất cả route mount dưới tiền tố `/api` (khai báo trong `app.ts`), c�
 |---|---|---|---|
 | GET | `/review-queue` | STAFF, ADMIN | Hàng đợi nhãn `NEEDS_REVIEW`, sắp xếp theo `updatedAt` tăng dần (máy chờ lâu nhất trước) |
 | PATCH | `/review-queue/:laptopId` | STAFF, ADMIN | Duyệt/sửa nhãn: `{segment}` → `source = ADMIN`, `status = VERIFIED` |
-| GET | `/export` | ADMIN | Tải CSV (23 cột như `catalog_vn.csv`) các nhãn `VERIFIED` do người quyết định (`source` ADMIN/RETAILER); `?all=1` lấy thêm nhãn do mô hình tự gán. Chỉ đọc, không ghi DB |
+| GET | `/export` | ADMIN | Tải CSV (23 cột như `catalog_vn.csv`) các nhãn `VERIFIED` do người quyết định (`source` ADMIN/RETAILER, hoặc có `verifiedById` khi người chọn trùng dự đoán của mô hình); `?all=1` lấy thêm nhãn do mô hình tự gán. Chỉ đọc, không ghi DB |
 
 ### 3.6 `knowledge` — `/api/knowledge`
 | Method | Path | Quyền | Mô tả |
