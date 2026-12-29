@@ -4,10 +4,18 @@ import { ExperimentOutlined, ExclamationCircleOutlined } from '@ant-design/icons
 import type { FormInstance } from 'antd';
 import { api } from '../../lib/api';
 import { segmentColors, t } from '../../theme/tokens';
+import { measuredAccuracy } from '../../utils/segmentAccuracy';
 import { ConfidenceIndicator } from '../smart/ConfidenceIndicator';
 import { CodeHint } from './CodeHint';
 import { SegmentMathModal } from './SegmentMathModal';
 import type { MathView, SegmentPrediction } from './SegmentMathModal';
+
+/** Chuỗi đại diện cho các thông số mà mô hình dùng; khác chuỗi lúc gợi ý nghĩa là cấu hình đã đổi, kết quả đang hiện không còn đúng. */
+function specKey(v: any): string {
+  return JSON.stringify([
+    v?.cpuId, v?.gpuId, v?.ramGb, v?.ssdGb, v?.screenInch, v?.resolution, v?.refreshHz ?? 60, !!v?.srgb100, v?.weightKg, v?.batteryWh ?? 55,
+  ]);
+}
 
 /**
  * Nút "AI gợi ý phân khúc từ cấu hình" trong popup Thêm/Sửa Laptop (truyền vào CrudTable qua `renderFormExtra`).
@@ -35,10 +43,23 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
     if (chosenSegment !== aiFilledLabel.current) aiFilledLabel.current = null;
   }, [chosenSegment]);
 
-  /** Điền nhãn AI vào ô "Phân khúc" và ghi nhớ rằng giá trị này đến từ AI. */
-  function fillAiLabel(label: string) {
+  // Cấu hình của lần gợi ý gần nhất; so với form hiện tại để biết kết quả đang hiện đã cũ chưa
+  const [predKey, setPredKey] = useState('');
+  const formValues = Form.useWatch([], form);
+  const stale = pred !== null && specKey(formValues) !== predKey;
+
+  // Cấu hình đổi sau khi gợi ý: bỏ nhãn do AI tự điền (tính từ cấu hình cũ); nhãn nhân viên tự chọn thì giữ
+  useEffect(() => {
+    if (stale && aiFilledLabel.current) {
+      aiFilledLabel.current = null;
+      form.setFieldValue('segment', undefined);
+    }
+  }, [stale, form]);
+
+  /** Điền nhãn AI vào ô "Phân khúc" và ghi nhớ rằng giá trị này đến từ AI; null = để trống ô. */
+  function fillAiLabel(label: string | null) {
     aiFilledLabel.current = label;
-    form.setFieldValue('segment', label);
+    form.setFieldValue('segment', label ?? undefined);
   }
 
   /** Đọc thông số trong form, gọi backend dự đoán và hiện kết quả. Không lưu máy. */
@@ -80,10 +101,12 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
       });
       const p: SegmentPrediction = r.data.data;
       setPred(p);
+      setPredKey(specKey(v));
       setMathView(null); // đóng cửa sổ toán học của kết quả cũ (nếu còn mở)
       // Ô còn trống, hoặc vẫn giữ nhãn AI của lần gợi ý trước: điền nhãn mới. Nhân viên đã tự chọn thì không ghi đè.
+      // Dưới ngưỡng tin cậy thì để trống ô: nhãn điền sẵn sẽ được lưu như lựa chọn của người và máy không vào hàng đợi.
       const current = form.getFieldValue('segment');
-      if (!current || current === aiFilledLabel.current) fillAiLabel(p.label);
+      if (!current || current === aiFilledLabel.current) fillAiLabel(p.proba >= (p.threshold ?? 0.6) ? p.label : null);
     } catch (err: any) {
       // Hiện đúng thông báo từ server thay vì đoán là lỗi ML service
       message.error(
@@ -95,6 +118,8 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
     }
   }
 
+  const accuracyNote = pred?.explain ? measuredAccuracy(pred.explain.model, pred.proba) : null;
+
   return (
     // Khung nền xanh nhạt gồm nút gợi ý và (sau khi bấm) phần kết quả
     <div style={{ marginBottom: 16, padding: 12, background: t.primary50, borderRadius: 10 }}>
@@ -103,7 +128,15 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
       </Button>
       <CodeHint topic="predictFlow" />
 
-      {pred && (
+      {stale && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginTop: 10 }}
+          message="Cấu hình đã thay đổi sau lần gợi ý gần nhất. Vui lòng bấm “AI gợi ý phân khúc từ cấu hình” để tính lại."
+        />
+      )}
+      {pred && !stale && (
         <div style={{ marginTop: 10 }}>
           {/* Thanh xác suất 4 phân khúc; hiện nhãn "Cần xác minh" khi nhãn cao nhất dưới ngưỡng tin cậy */}
           <ConfidenceIndicator distribution={pred.distribution} threshold={pred.threshold} />
@@ -122,6 +155,8 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
               .map(([seg, count]) => `${count} ${segmentColors[seg]?.label ?? seg}`)
               .join(', ')}
           </div>
+          {/* Tỷ lệ phiếu khác với tỷ lệ đúng thật: nêu số đã đo để "100%" không bị hiểu là chắc chắn đúng */}
+          {accuracyNote && <div style={{ marginTop: 4, fontSize: 12, color: t.textSecondary }}>{accuracyNote}</div>}
           {/* Mỗi láng giềng một thẻ, màu theo nhãn: thứ hạng (#1 gần nhất) và khoảng cách đã chuẩn hóa */}
           <Space size={4} wrap style={{ marginTop: 4 }}>
             {pred.neighbors.map((n, i) => (
@@ -176,7 +211,7 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
               <span style={{ fontSize: 13, color: t.warning }}>
                 Bạn đang chọn phân khúc khác với AI (sẽ lưu với nguồn "nhân viên chọn").{' '}
               </span>
-              <Button size="small" onClick={() => fillAiLabel(pred.label)}>
+              <Button size="small" onClick={() => form.setFieldValue('segment', pred.label)}>
                 Dùng nhãn AI
               </Button>
             </div>
@@ -189,7 +224,18 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
               type="warning"
               showIcon
               style={{ marginTop: 8 }}
-              message="Độ tin cậy dưới ngưỡng. Vui lòng kiểm tra lại ô Phân khúc; nếu để trống, máy sẽ vào hàng đợi “Cần xác minh”."
+              message={
+                chosenSegment
+                  ? 'Độ tin cậy dưới ngưỡng. Vui lòng kiểm tra lại ô Phân khúc: khi lưu, phân khúc đang chọn được ghi nhận là do nhân viên xác nhận.'
+                  : 'Độ tin cậy dưới ngưỡng nên hệ thống không tự điền ô Phân khúc. Nếu để trống, máy sẽ vào hàng đợi “Cần xác minh”.'
+              }
+              action={
+                !chosenSegment && (
+                  <Button size="small" onClick={() => form.setFieldValue('segment', pred.label)}>
+                    Dùng nhãn AI
+                  </Button>
+                )
+              }
             />
           )}
         </div>

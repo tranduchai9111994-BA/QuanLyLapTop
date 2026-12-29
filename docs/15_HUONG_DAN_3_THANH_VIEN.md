@@ -371,11 +371,11 @@ Tác động lên mô hình chỉ xảy ra ở bước 3; bản thân nút xuấ
 3. Trong form bấm nút **"AI gợi ý phân khúc từ cấu hình"**.
 4. Kết quả mong đợi: `Dự đoán: Gaming 100%`; "7 máy gần nhất ... đã bỏ phiếu: 7 Gaming"; khoảng cách `0.00 (chính nó), 1.79, 1.83, 1.99, 2.12, 2.14, 2.24`.
 5. (Tùy chọn) bấm **Chi tiết** cạnh các thẻ khoảng cách để mở cửa sổ toán học 5 bước (chuẩn hóa, đo khoảng cách tới 800 máy, 7 láng giềng, đếm phiếu, so ngưỡng 0,6); icon **!** trên từng thẻ `#i` mở bảng tính khoảng cách của máy đó.
-6. Bấm **Hủy** (không lưu gì). *Lời nói gợi ý:* "7 máy giống nhất đều là Gaming nên AI chắc chắn 100%".
+6. Bấm **Hủy** (không lưu gì). *Lời nói gợi ý:* "7 máy giống nhất đều là Gaming nên tỷ lệ phiếu là 100%; khi kiểm tra chéo, nhóm 7/7 phiếu đúng khoảng 95%".
 
 **Demo 2 — trường hợp RANH GIỚI (cần xác minh)**
 1. Cũng ở trang Laptop, tìm `Predator Helios 0051`, bấm icon **bút chì (Sửa)**, bấm nút AI như trên.
-2. Kết quả mong đợi: xác suất `Văn phòng 14% / Mỏng nhẹ 43% / Gaming 0% / Đồ họa 43%`; "3 Đồ họa, 3 Mỏng nhẹ, 1 Văn phòng"; khoảng cách `1.80 ... 2.29`; nhãn **"Cần xác minh"** và dòng cảnh báo "Hệ thống chưa chắc chắn".
+2. Kết quả mong đợi: xác suất `Văn phòng 14% / Mỏng nhẹ 43% / Gaming 0% / Đồ họa 43%`; "3 Đồ họa, 3 Mỏng nhẹ, 1 Văn phòng"; khoảng cách `1.80 ... 2.29`; nhãn **"Cần xác minh"** và dòng cảnh báo "Độ tin cậy dưới ngưỡng". Máy đang chờ duyệt nên ô Phân khúc trống khi mở form; bấm nút AI xong ô **vẫn trống** (AI chưa chắc thì không tự điền) và có nút "Dùng nhãn AI".
 3. Bấm **Hủy**. *Lời nói gợi ý:* "hai nhóm hòa phiếu 3-3 nên độ tin cậy chỉ 43%, dưới ngưỡng 60%, máy sẽ vào hàng đợi cho người xác nhận". (Khi hòa phiếu giao diện hiện nhãn đứng sau là Mỏng nhẹ; không sao, đó là hòa.)
 
 **Demo 3 — để trống phân khúc, AI tự gán khi Lưu**

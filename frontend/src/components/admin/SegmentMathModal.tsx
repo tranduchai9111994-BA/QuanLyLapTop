@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Alert, Button, Modal, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { segmentColors, t } from '../../theme/tokens';
+import { measuredAccuracy } from '../../utils/segmentAccuracy';
 import { CodeHint } from './CodeHint';
 
 /** Số liệu trung gian ML trả kèm mỗi dự đoán (ml-service/app/models/segment_explain.py): cách chuẩn hóa, z-score và các láng giềng. */
@@ -342,13 +343,13 @@ function ZScoreTable({ explain }: { explain: SegmentExplain }) {
       render: (_, r) => (r.s.std === null ? '—' : fmt(r.s.std, 4)),
     },
     {
-      // Thay số vào z = (x − TB) ÷ ĐLC; ghi kèm tử số đã tính (x − TB) để kiểm tra lại từng bước
+      // Thay số vào z = (x − TB) ÷ ĐLC; giữ ngắn để cột z không bị đẩy ra ngoài ở màn hình 1366 px
       title: 'Công thức',
       align: 'right',
       render: (_, r) =>
         r.s.mean === null || r.s.std === null
           ? 'giữ nguyên'
-          : `(${fmt(r.afterLog, 4)} − ${fmt(r.s.mean, 4)}) ÷ ${fmt(r.s.std, 4)} = ${fmt(r.afterLog - r.s.mean, 4)} ÷ ${fmt(r.s.std, 4)}`,
+          : `(${fmt(r.afterLog, 4)} − ${fmt(r.s.mean, 4)}) ÷ ${fmt(r.s.std, 4)}`,
     },
     { title: 'z', align: 'right', render: (_, r) => <strong>{r.s.kind === 'keep' ? fmt(r.z, 0) : fmt(r.z, 4)}</strong> },
   ];
@@ -385,6 +386,7 @@ function VoteMath({
   onNavigate: (view: MathView) => void;
 }) {
   const { k, weights } = explain.model;
+  const uniform = weights !== 'distance';
   const names = explain.neighbors_name ?? null;
   // Cột "Láng giềng": bấm vào để xem bảng tính khoảng cách của máy đó
   const rankCell = (rank: number) => (
@@ -404,7 +406,7 @@ function VoteMath({
   const manhattan = explain.model.metric === 'manhattan';
   const distRows = neighbors.map((n, i) => {
     const total = distanceTotal(explain, i);
-    return { key: i, rank: i + 1, label: n.label, total, result: manhattan ? total : Math.sqrt(total), system: n.distance };
+    return { key: i, rank: i + 1, label: n.label, total, result: manhattan ? total : Math.sqrt(total), system: n.distance, weight: w[i] };
   });
   const distColumns: ColumnsType<(typeof distRows)[number]> = [
     { title: 'Láng giềng (bấm để xem tính)', dataIndex: 'rank', render: (v: number) => rankCell(v) },
@@ -417,6 +419,7 @@ function VoteMath({
       align: 'right',
       render: (v: number) => <strong>{fmt(v)}</strong>,
     },
+    { title: uniform ? 'Số phiếu' : 'Phiếu = 1 ÷ khoảng cách', dataIndex: 'weight', align: 'right', render: (v: number) => (uniform ? '1' : fmt(v)) },
   ];
   // Đối chiếu khoảng cách tính ở bảng với số hệ thống trả về (lệch nhỏ là do z làm tròn 6 chữ số)
   const maxDistDiff = Math.max(0, ...distRows.map((r) => Math.abs(r.result - r.system)));
@@ -443,24 +446,6 @@ function VoteMath({
   const top = labelRows[0];
   const tie = labelRows.length > 1 && Math.abs(labelRows[0].system - labelRows[1].system) < 1e-9 && labelRows[0].system > 0;
   const needVotes = Math.ceil(threshold * k - 1e-9);
-  const uniform = weights !== 'distance';
-
-  const voteColumns: ColumnsType<(typeof voteRows)[number]> = [
-    { title: 'Láng giềng', dataIndex: 'rank', render: (v: number) => rankCell(v) },
-    ...nameColumn,
-    {
-      title: 'Nhãn',
-      dataIndex: 'label',
-      render: (v: string) => <Tag color={segmentColors[v]?.color}>{segName(v)}</Tag>,
-    },
-    { title: 'Khoảng cách', dataIndex: 'distance', align: 'right', render: (v: number) => fmt(v) },
-    {
-      title: uniform ? 'Số phiếu' : 'Trọng số phiếu = 1 ÷ khoảng cách',
-      dataIndex: 'weight',
-      align: 'right',
-      render: (v: number) => (uniform ? '1' : fmt(v)),
-    },
-  ];
   const labelColumns: ColumnsType<(typeof labelRows)[number]> = [
     { title: 'Phân khúc', dataIndex: 'label', render: (v: string) => <Tag color={segmentColors[v]?.color}>{segName(v)}</Tag> },
     {
@@ -497,16 +482,32 @@ function VoteMath({
   const totalProba = labelRows.reduce((a, r) => a + r.computed, 0);
 
   const passes = proba >= threshold;
+  // Tóm tắt một dòng đặt trên cùng: người xem biết kết luận trước, rồi mới xem 5 bước
+  const leaders = labelRows.filter((r) => Math.abs(r.system - top.system) < 1e-9).map((r) => segName(r.label));
+  const voteSummary = tie
+    ? `${leaders.join(' và ')} hòa nhau, mỗi phân khúc ${top.count}/${k} máy gần nhất`
+    : `${top.count}/${k} máy gần nhất là ${leaders[0]}`;
+  const accuracyNote = measuredAccuracy(explain.model, proba);
   return (
     <div>
       <Alert
-        type="info"
+        type={passes ? 'success' : 'warning'}
         showIcon
         style={{ marginBottom: 12 }}
         message={
-          uniform
-            ? `Mô hình lấy ${k} máy giống nhất, mỗi máy 1 phiếu; xác suất của một phân khúc = số phiếu ÷ ${k}.`
-            : `Mô hình lấy ${k} máy giống nhất; máy càng gần thì phiếu càng nặng (1 ÷ khoảng cách).`
+          <strong style={{ fontSize: 16 }}>
+            {voteSummary} → độ tin cậy {pct(proba)} → {passes ? 'đạt' : 'chưa đạt'} ngưỡng {pct(threshold)}
+          </strong>
+        }
+        description={
+          <>
+            <div>
+              {uniform
+                ? `Mô hình lấy ${k} máy giống nhất, mỗi máy 1 phiếu; xác suất của một phân khúc = số phiếu ÷ ${k}.`
+                : `Mô hình lấy ${k} máy giống nhất; máy càng gần thì phiếu càng nặng (1 ÷ khoảng cách).`}
+            </div>
+            {accuracyNote && <div>{accuracyNote}</div>}
+          </>
         }
       />
 
@@ -545,7 +546,11 @@ function VoteMath({
         Bước 3. Mỗi láng giềng bỏ phiếu
         <CodeHint topic="vote" />
       </Typography.Title>
-      <Table size="small" pagination={false} dataSource={voteRows} columns={voteColumns} />
+      <Typography.Paragraph style={{ marginBottom: 8 }}>
+        {uniform
+          ? `Mỗi máy trong bảng ở Bước 2 bỏ 1 phiếu cho nhãn của chính nó (cột "Số phiếu"), gần hay xa đều bằng nhau.`
+          : 'Mỗi máy trong bảng ở Bước 2 bỏ phiếu cho nhãn của chính nó; máy càng gần thì phiếu càng nặng (cột "Phiếu = 1 ÷ khoảng cách").'}
+      </Typography.Paragraph>
 
       <Typography.Title level={5} style={{ marginTop: 20 }}>
         Bước 4. Đếm phiếu ra xác suất

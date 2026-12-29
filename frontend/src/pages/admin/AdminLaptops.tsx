@@ -108,7 +108,7 @@ export function AdminLaptops() {
             label: 'Phân khúc',
             type: 'select',
             options: SEGMENT_OPTIONS,
-            help: 'Bấm "AI gợi ý" để điền sẵn. Để trống thì AI tự gán khi lưu.',
+            help: 'Bấm "AI gợi ý" để điền sẵn khi đủ tin cậy. Để trống thì AI tự gán khi lưu.',
             tableValue: segmentCell,
           },
         ]);
@@ -136,7 +136,8 @@ export function AdminLaptops() {
       transformEdit={(row) => ({
         ...row,
         resolution: `${row.resWidth}x${row.resHeight}`,
-        segment: row.segmentLabel?.segment,
+        // May dang cho duyet: de trong o, neu khong nhan tam cua AI se duoc luu nhu nguoi da xac nhan va may roi hang doi
+        segment: row.segmentLabel?.status === 'NEEDS_REVIEW' ? undefined : row.segmentLabel?.segment,
       })}
       // Bao ro cho nhan vien nhan da duoc luu the nao (hoac vi sao chua gan duoc)
       afterSave={(saved) => {

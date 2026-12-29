@@ -284,14 +284,14 @@ nhãn đã duyệt thì mô hình không ghi đè lại quyết định của ng
 3. Mong đợi: `Dự đoán: Gaming 100%`; "7 máy gần nhất đã bỏ phiếu: 7 Gaming"; khoảng cách
    `0.00 (chính nó), 1.79, 1.83, 1.99, 2.12, 2.14, 2.24`.
 4. Bấm **Hủy** (không lưu).
-   *Lời nói:* "Bảy máy giống nhất đều là Gaming nên AI chắc chắn 100%. Khoảng cách 0,00 là chính máy này nằm trong dữ liệu."
+   *Lời nói:* "Bảy máy giống nhất đều là Gaming nên tỷ lệ phiếu là 100%; khi kiểm tra chéo, nhóm 7/7 phiếu đúng khoảng 95%. Khoảng cách 0,00 là chính máy này nằm trong dữ liệu."
 
 **Demo 2: ranh giới (cần xác minh)**
 1. Tìm `Predator Helios 0051`, bấm icon **bút chì (Sửa)**, bấm nút AI như trên.
 2. Mong đợi: xác suất `Văn phòng 14% / Mỏng nhẹ 43% / Gaming 0% / Đồ họa 43%`; "3 Đồ họa, 3 Mỏng nhẹ, 1 Văn phòng";
-   khoảng cách `1.80 ... 2.29`; nhãn **"Cần xác minh"** và dòng cảnh báo "Hệ thống chưa chắc chắn".
-3. Giao diện còn hiện "Bạn đang chọn phân khúc khác với AI" vì ô Phân khúc của máy này đang là Đồ họa – Kỹ thuật
-   (nhãn thật), khác với nhãn AI hiện ở dòng đầu (Mỏng nhẹ).
+   khoảng cách `1.80 ... 2.29`; nhãn **"Cần xác minh"** và dòng cảnh báo "Độ tin cậy dưới ngưỡng".
+3. Ô Phân khúc trống khi mở form (máy đang chờ duyệt) và **vẫn trống** sau khi bấm nút AI vì độ tin cậy dưới ngưỡng; có nút "Dùng nhãn AI"
+   để người quyết định. (Nhãn AI gán tạm là Mỏng nhẹ; nhãn gốc trong CSV là Đồ họa – Kỹ thuật.)
 4. Bấm **Hủy** (hoặc phím Esc).
    *Lời nói:* "Hai nhóm hòa 3-3 nên độ tin cậy 43%, dưới ngưỡng 60%, máy vào hàng đợi cho người xác nhận.
    Khi hòa phiếu giao diện hiện Mỏng nhẹ chỉ do thứ tự sắp xếp trong code (Phần 2, mục D3), không phải AI nghiêng về Mỏng nhẹ."
@@ -426,7 +426,7 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 [D0] NGOẠI TUYẾN, TRƯỚC ĐÓ  generate_catalog.py -> catalog_vn.csv (1.000 máy) -> train.py chia 800 học / 200 thử
         │                    -> kNN ghi nhớ 800 máy -> model.joblib       (ML nạp file này khi khởi động)
         ▼
-[D1] Trình duyệt  SegmentSuggester.tsx:68   api.post('/laptops/predict-segment')
+[D1] Trình duyệt  SegmentSuggester.tsx:89   api.post('/laptops/predict-segment')
         │
 [D2] Backend      laptops.routes.ts:258     -> predictSegment()  segment.service.ts:73
         │         tra điểm CPU/GPU, tính ppi, gói 11 đặc trưng, mlClient.post('/predict-segment')
@@ -660,14 +660,14 @@ Nút này **chỉ xem trước, không lưu** (bấm Hủy là không có gì th
 **(b) Code** — `frontend/src/components/admin/SegmentSuggester.tsx`
 
 ```tsx
-// dòng 57-64: kiểm tra đủ dữ liệu trước khi gọi
+// dòng 78-85: kiểm tra đủ dữ liệu trước khi gọi
 const requiredBase = ['cpuId', 'gpuId', 'ramGb', 'ssdGb', 'screenInch', 'weightKg'];
 ...
 if (missingBase.length || missingResolution) {
   message.warning('Hãy nhập đủ CPU, GPU, RAM, SSD, màn hình, độ phân giải và trọng lượng trước.');
   return;
 }
-// dòng 68-80: gửi thông số trong form sang backend
+// dòng 89-101: gửi thông số trong form sang backend
 const r = await api.post('/laptops/predict-segment', {
   cpuId: v.cpuId, gpuId: v.gpuId,          // chỉ gửi MÃ CPU/GPU, chưa phải điểm
   ramGb: v.ramGb, ssdGb: v.ssdGb, screenInch: v.screenInch, resWidth, resHeight,
@@ -676,17 +676,17 @@ const r = await api.post('/laptops/predict-segment', {
   weightKg: v.weightKg,
   batteryWh: v.batteryWh ?? 55,            // bỏ trống -> 55 Wh
 });
-// dòng 84-86: ô trống hoặc còn giữ nhãn AI lần trước thì điền nhãn mới; nhân viên đã tự chọn thì không ghi đè
+// dòng 106-109: ô trống hoặc còn giữ nhãn AI lần trước thì điền nhãn mới (dưới ngưỡng thì để trống); nhân viên đã tự chọn thì không ghi đè
 const current = form.getFieldValue('segment');
-if (!current || current === aiFilledLabel.current) fillAiLabel(p.label);
+if (!current || current === aiFilledLabel.current) fillAiLabel(p.proba >= (p.threshold ?? 0.6) ? p.label : null);
 ```
 
 - **[CẤU TRÚC]** `api.post(đường dẫn, dữ liệu)`; khối `try / catch / finally`.
 - **[DỮ LIỆU/CẤU HÌNH]** danh sách ô bắt buộc; giá trị mặc định 60 Hz, 55 Wh.
-- Dòng 84-86 giải thích Demo 2: ô Phân khúc của Helios đã có "Đồ họa – Kỹ thuật" nên không bị ghi đè, và giao diện báo
-  "Bạn đang chọn phân khúc khác với AI".
+- Dòng 106-109 giải thích Demo 2: Helios chỉ đạt 43%, dưới ngưỡng, nên ô Phân khúc đang trống thì vẫn để trống. Nếu tự điền, bấm Lưu sẽ
+  được tính là người đã xác nhận và máy không vào hàng đợi. Ô đã có sẵn giá trị thì không bị ghi đè.
 
-**Câu mẫu:** *"Hàm `suggest` trong `SegmentSuggester.tsx` (dòng 45, lời gọi ở dòng 68) gọi sang backend `/laptops/predict-segment` để **lấy
+**Câu mẫu:** *"Hàm `suggest` trong `SegmentSuggester.tsx` (dòng 66, lời gọi ở dòng 89) gọi sang backend `/laptops/predict-segment` để **lấy
 phân khúc dự đoán**. Nó gửi **mã CPU/GPU và 9 thông số trong form**, nhận về **nhãn, xác suất 4 lớp và 7 láng giềng**."*
 
 ---
@@ -746,7 +746,7 @@ Bảng 11 đặc trưng backend gửi đi cho Helios 0051:
 (`features.py:147-149`). Hai cách điền khác nhau; ảnh hưởng nhỏ vì pin chỉ là 1 trong 11 cột.
 
 **(d) Tổng kết 30 giây.** Backend đổi mã CPU/GPU thành điểm, tính ppi, gói đủ 11 đặc trưng rồi gọi ML.
-`SegmentSuggester.tsx:68 -> laptops.routes.ts:258 -> segment.service.ts:88 -> main.py:89`.
+`SegmentSuggester.tsx:89 -> laptops.routes.ts:258 -> segment.service.ts:88 -> main.py:89`.
 
 ---
 
@@ -938,8 +938,8 @@ với phần tính tay ở D4–D6 (ví dụ Helios 0051: tổng hiệu² = 3,22
 **(a) Thao tác:** Dữ liệu → Laptop → tìm `Predator Helios 0051` → icon **bút chì (Sửa)** → **AI gợi ý phân khúc từ cấu hình** →
 - bấm **"!"** cạnh `#1 · khoảng cách 1.80`: cửa sổ **"Vì sao máy #1 cách 1.80?"**
   - *Bước 1:* bảng đổi 11 thông số của máy đang nhập sang z-score, gồm các cột **Giá trị nhập | Sau log₂ | TB | ĐLC | Công thức | z**.
-    Cột Sau log₂ của RAM/SSD ghi thêm "(vì 2⁵ = 32)"; cột **Công thức** thay số vào `z = (giá trị − TB) ÷ ĐLC` kèm bước trung gian
-    (vd RAM: `(5 − 3,7938) ÷ 0,7913 = 1,2062 ÷ 0,7913`), cột **z** là kết quả (`1,5243`), nên tự bấm máy tính lại được;
+    Cột Sau log₂ của RAM/SSD ghi thêm "(vì 2⁵ = 32)"; cột **Công thức** thay số vào `z = (giá trị − TB) ÷ ĐLC`
+    (vd RAM: `(5 − 3,7938) ÷ 0,7913`), cột **z** là kết quả (`1,5243`), nên tự bấm máy tính lại được;
   - *Bước 2:* bảng so với máy #1: giá trị gốc hai máy, z hai máy, hiệu, hiệu², % của tổng, dòng **Tổng hiệu² = 3.2244**;
   - kết luận **Khoảng cách = √3.2244 = 1.7957**.
 - bấm **"! Chi tiết"** (sau `#7`): cửa sổ **"Vì sao độ tin cậy là 43%?"**, gồm **5 bước đi từ đầu đến cuối**
@@ -948,7 +948,7 @@ với phần tính tay ở D4–D6 (ví dụ Helios 0051: tổng hiệu² = 3,22
     **khoảng cách = √ tổng**, có dòng đối chiếu dưới bảng ("khớp với số hệ thống trả về"). Bấm `#i` ở cột đầu để mở **bảng tính từng cột**
     của máy đó (z máy nhập, z láng giềng, hiệu, hiệu², % của tổng, **Tổng hiệu²** và **Khoảng cách = √ tổng**, vd #1 ra 3,2244 → 1,7957);
     cửa sổ đó có nút Trước/Sau, và **Về bảng tổng hợp** đưa bạn về đúng vị trí đang xem;
-  - *Bước 3:* mỗi láng giềng bỏ phiếu (nhãn, khoảng cách, 1 phiếu mỗi máy);
+  - *Bước 3:* mỗi láng giềng bỏ 1 phiếu cho nhãn của nó (xem ở cột **Số phiếu** của bảng Bước 2);
   - *Bước 4:* đếm phiếu ra xác suất. Bảng có các cột **Phân khúc | Láng giềng | Số phiếu | Phép tính | Xác suất | Giao diện** và dòng **Tổng**:
     cột Láng giềng liệt kê máy nào đã bỏ phiếu cho phân khúc đó (vd CREATOR: `#1, #2, #3`; bấm `#i` để xem tính khoảng cách của máy đó),
     `3 ÷ 7`, xác suất `0.4286`, giao diện `43%`; dòng Tổng: 7 phiếu, xác suất cộng lại bằng `1.0000`;
@@ -961,8 +961,8 @@ với phần tính tay ở D4–D6 (ví dụ Helios 0051: tổng hiệu² = 3,22
 
 | Việc | File và dòng |
 |---|---|
-| Icon "!" trên từng chip, nút "Chi tiết", mở cửa sổ | `frontend/src/components/admin/SegmentSuggester.tsx:104-171` (state ở dòng 23-31) |
-| Hai cửa sổ toán học (bảng z-score, bảng hiệu, bảng khoảng cách tới 7 máy, đếm phiếu, so ngưỡng; thân cuộn riêng; bấm `#i` để xem tính; nút Trước/Sau) | `frontend/src/components/admin/SegmentMathModal.tsx` (`SegmentMathModal` dòng 96, `NeighborMath` dòng 171, `DistanceBreakdown` dòng 213, `ZScoreTable` dòng 311, `VoteMath` dòng 370) |
+| Icon "!" trên từng chip, nút "Chi tiết", mở cửa sổ | `frontend/src/components/admin/SegmentSuggester.tsx:139-206` (state ở dòng 32-49) |
+| Hai cửa sổ toán học (bảng z-score, bảng hiệu, bảng khoảng cách tới 7 máy, đếm phiếu, so ngưỡng; thân cuộn riêng; bấm `#i` để xem tính; nút Trước/Sau) | `frontend/src/components/admin/SegmentMathModal.tsx` (`SegmentMathModal` dòng 98, `NeighborMath` dòng 173, `DistanceBreakdown` dòng 216, `ZScoreTable` dòng 314, `VoteMath` dòng 373) |
 | ML trả thêm số liệu giải thích cho mỗi máy: trung bình, độ lệch chuẩn, z của máy đang xét, z và giá trị gốc của 7 láng giềng | `ml-service/app/models/segment_explain.py` (`build_explain`); gắn vào kết quả ở `ml-service/app/main.py:124` |
 | Backend chuyển tiếp `explain` và trả thêm `threshold` (ngưỡng đang cấu hình) | `backend/src/modules/laptops/segment.service.ts:50-53, 107, 114-115` |
 | Test: cộng hiệu² rồi lấy căn phải ra đúng khoảng cách của kNN | `ml-service/tests/test_segment_explain.py` |
@@ -978,7 +978,7 @@ z của 7 láng giềng. Giao diện (`SegmentMathModal.tsx`) dùng đúng các 
 **(c) Khi thầy hỏi "43% ở đâu ra?", nói theo thứ tự này:**
 1. Bấm "! Chi tiết": "Mô hình lấy 7 máy giống nhất rồi mỗi máy bỏ 1 phiếu."
 2. Chỉ bảng Bước 2: "3 máy Đồ họa, 3 máy Mỏng nhẹ, 1 máy Văn phòng; 3 chia 7 bằng 0,4286, tức 43%."
-3. Chỉ Bước 3: "43% thấp hơn ngưỡng 60% nên máy này cần người xác minh." Muốn đi sâu hơn thì đóng cửa sổ, bấm "!" cạnh `#1` để chỉ ra
+3. Chỉ Bước 5: "43% thấp hơn ngưỡng 60% nên máy này cần người xác minh." Muốn đi sâu hơn thì đóng cửa sổ, bấm "!" cạnh `#1` để chỉ ra
    cách ra khoảng cách 1,80.
 
 **(d) Lưu ý trung thực**
@@ -1061,7 +1061,7 @@ const status = ... prediction!.proba >= threshold ? 'VERIFIED' : 'NEEDS_REVIEW';
    Mọi ngưỡng trong khoảng **0,58 đến 0,71** đều tương đương (cần ít nhất 5/7). Đổi 0,6 thành 0,7 **không đổi kết quả** nào.
    Từ **0,75 đến 0,85** cần ít nhất 6/7; từ **0,90** trở lên cần 7/7.
 3. **Màn hình "AI gợi ý" đã đọc đúng ngưỡng đang cấu hình** (backend trả kèm `threshold` trong kết quả dự đoán,
-   `segment.service.ts:107, 115`): cảnh báo "Hệ thống chưa chắc chắn", nhãn "Cần xác minh" và cửa sổ "Chi tiết" đều dùng giá trị này
+   `segment.service.ts:107, 115`): cảnh báo "Độ tin cậy dưới ngưỡng", nhãn "Cần xác minh" và cửa sổ "Chi tiết" đều dùng giá trị này
    (`SegmentSuggester.tsx`). **Còn hai chỗ vẫn cố định 0,6:**
    - nhãn "Cần xác minh" trên các thẻ ở trang **Duyệt nhãn** (`AdminReviewQueue.tsx:288` không truyền ngưỡng cho `ConfidenceIndicator`);
    - cảnh báo tự động `LOW_CONFIDENCE_RATE` (`alertScan.ts:139`).

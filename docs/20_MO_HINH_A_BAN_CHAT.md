@@ -262,7 +262,7 @@ Sau khi tìm k máy gần nhất còn phải **đếm phiếu**:
 
 Giống Euclid/Manhattan: `GridSearchCV` **thử cả hai** rồi chọn cách điểm cao hơn (không phải người đặt tay). Trên giao
 diện, bảng bỏ phiếu ở cửa sổ Chi tiết tự tính theo cách này (`voteWeights`,
-[SegmentMathModal.tsx:68](../frontend/src/components/admin/SegmentMathModal.tsx)).
+[SegmentMathModal.tsx:70](../frontend/src/components/admin/SegmentMathModal.tsx)).
 
 Ví dụ thật: một máy trong 200 máy thi (dòng 441 của `catalog_vn.csv`, nhãn đúng **ULTRABOOK**), 7 láng giềng:
 
