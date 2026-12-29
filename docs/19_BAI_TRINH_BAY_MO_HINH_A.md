@@ -426,7 +426,7 @@ Nhãn gốc của các máy này vẫn nằm trong `data/processed/catalog_vn.cs
 [D0] NGOẠI TUYẾN, TRƯỚC ĐÓ  generate_catalog.py -> catalog_vn.csv (1.000 máy) -> train.py chia 800 học / 200 thử
         │                    -> kNN ghi nhớ 800 máy -> model.joblib       (ML nạp file này khi khởi động)
         ▼
-[D1] Trình duyệt  SegmentSuggester.tsx:54   api.post('/laptops/predict-segment')
+[D1] Trình duyệt  SegmentSuggester.tsx:68   api.post('/laptops/predict-segment')
         │
 [D2] Backend      laptops.routes.ts:258     -> predictSegment()  segment.service.ts:73
         │         tra điểm CPU/GPU, tính ppi, gói 11 đặc trưng, mlClient.post('/predict-segment')
@@ -660,14 +660,14 @@ Nút này **chỉ xem trước, không lưu** (bấm Hủy là không có gì th
 **(b) Code** — `frontend/src/components/admin/SegmentSuggester.tsx`
 
 ```tsx
-// dòng 44-50: kiểm tra đủ dữ liệu trước khi gọi
+// dòng 57-64: kiểm tra đủ dữ liệu trước khi gọi
 const requiredBase = ['cpuId', 'gpuId', 'ramGb', 'ssdGb', 'screenInch', 'weightKg'];
 ...
 if (missingBase.length || missingResolution) {
   message.warning('Hãy nhập đủ CPU, GPU, RAM, SSD, màn hình, độ phân giải và trọng lượng trước.');
   return;
 }
-// dòng 54-66: gửi thông số trong form sang backend
+// dòng 68-80: gửi thông số trong form sang backend
 const r = await api.post('/laptops/predict-segment', {
   cpuId: v.cpuId, gpuId: v.gpuId,          // chỉ gửi MÃ CPU/GPU, chưa phải điểm
   ramGb: v.ramGb, ssdGb: v.ssdGb, screenInch: v.screenInch, resWidth, resHeight,
@@ -676,16 +676,17 @@ const r = await api.post('/laptops/predict-segment', {
   weightKg: v.weightKg,
   batteryWh: v.batteryWh ?? 55,            // bỏ trống -> 55 Wh
 });
-// dòng 70-71: ô Phân khúc đang trống thì điền sẵn nhãn AI, đã chọn rồi thì không ghi đè
-if (!form.getFieldValue('segment')) form.setFieldValue('segment', p.label);
+// dòng 84-86: ô trống hoặc còn giữ nhãn AI lần trước thì điền nhãn mới; nhân viên đã tự chọn thì không ghi đè
+const current = form.getFieldValue('segment');
+if (!current || current === aiFilledLabel.current) fillAiLabel(p.label);
 ```
 
 - **[CẤU TRÚC]** `api.post(đường dẫn, dữ liệu)`; khối `try / catch / finally`.
 - **[DỮ LIỆU/CẤU HÌNH]** danh sách ô bắt buộc; giá trị mặc định 60 Hz, 55 Wh.
-- Dòng 70-71 giải thích Demo 2: ô Phân khúc của Helios đã có "Đồ họa – Kỹ thuật" nên không bị ghi đè, và giao diện báo
+- Dòng 84-86 giải thích Demo 2: ô Phân khúc của Helios đã có "Đồ họa – Kỹ thuật" nên không bị ghi đè, và giao diện báo
   "Bạn đang chọn phân khúc khác với AI".
 
-**Câu mẫu:** *"Hàm `suggest` trong `SegmentSuggester.tsx` (dòng 31, lời gọi ở dòng 54) gọi sang backend `/laptops/predict-segment` để **lấy
+**Câu mẫu:** *"Hàm `suggest` trong `SegmentSuggester.tsx` (dòng 45, lời gọi ở dòng 68) gọi sang backend `/laptops/predict-segment` để **lấy
 phân khúc dự đoán**. Nó gửi **mã CPU/GPU và 9 thông số trong form**, nhận về **nhãn, xác suất 4 lớp và 7 láng giềng**."*
 
 ---
@@ -745,7 +746,7 @@ Bảng 11 đặc trưng backend gửi đi cho Helios 0051:
 (`features.py:147-149`). Hai cách điền khác nhau; ảnh hưởng nhỏ vì pin chỉ là 1 trong 11 cột.
 
 **(d) Tổng kết 30 giây.** Backend đổi mã CPU/GPU thành điểm, tính ppi, gói đủ 11 đặc trưng rồi gọi ML.
-`SegmentSuggester.tsx:54 -> laptops.routes.ts:258 -> segment.service.ts:88 -> main.py:89`.
+`SegmentSuggester.tsx:68 -> laptops.routes.ts:258 -> segment.service.ts:88 -> main.py:89`.
 
 ---
 
@@ -960,7 +961,7 @@ với phần tính tay ở D4–D6 (ví dụ Helios 0051: tổng hiệu² = 3,22
 
 | Việc | File và dòng |
 |---|---|
-| Icon "!" trên từng chip, nút "Chi tiết", mở cửa sổ | `frontend/src/components/admin/SegmentSuggester.tsx:90-155` (state ở dòng 23-28) |
+| Icon "!" trên từng chip, nút "Chi tiết", mở cửa sổ | `frontend/src/components/admin/SegmentSuggester.tsx:104-171` (state ở dòng 23-31) |
 | Hai cửa sổ toán học (bảng z-score, bảng hiệu, bảng khoảng cách tới 7 máy, đếm phiếu, so ngưỡng; thân cuộn riêng; bấm `#i` để xem tính; nút Trước/Sau) | `frontend/src/components/admin/SegmentMathModal.tsx` (`SegmentMathModal` dòng 96, `NeighborMath` dòng 171, `DistanceBreakdown` dòng 213, `ZScoreTable` dòng 311, `VoteMath` dòng 370) |
 | ML trả thêm số liệu giải thích cho mỗi máy: trung bình, độ lệch chuẩn, z của máy đang xét, z và giá trị gốc của 7 láng giềng | `ml-service/app/models/segment_explain.py` (`build_explain`); gắn vào kết quả ở `ml-service/app/main.py:124` |
 | Backend chuyển tiếp `explain` và trả thêm `threshold` (ngưỡng đang cấu hình) | `backend/src/modules/laptops/segment.service.ts:50-53, 107, 114-115` |

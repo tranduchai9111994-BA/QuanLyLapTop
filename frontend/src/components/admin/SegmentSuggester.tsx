@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, Space, Tag, Tooltip, message } from 'antd';
 import { ExperimentOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import type { FormInstance } from 'antd';
@@ -27,6 +27,19 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
   const [mathView, setMathView] = useState<MathView | null>(null);
   // Theo dõi ô "Phân khúc" (render lại mỗi khi đổi) để biết nhân viên giữ hay đổi nhãn AI gợi ý
   const chosenSegment = Form.useWatch('segment', form);
+  // Nhãn AI đang nằm trong ô "Phân khúc"; null khi ô trống hoặc nhãn do nhân viên tự chọn
+  const aiFilledLabel = useRef<string | null>(null);
+
+  // Nhân viên đổi ô sang giá trị khác nhãn AI đã điền: từ đó coi là lựa chọn của người, lần gợi ý sau không ghi đè
+  useEffect(() => {
+    if (chosenSegment !== aiFilledLabel.current) aiFilledLabel.current = null;
+  }, [chosenSegment]);
+
+  /** Điền nhãn AI vào ô "Phân khúc" và ghi nhớ rằng giá trị này đến từ AI. */
+  function fillAiLabel(label: string) {
+    aiFilledLabel.current = label;
+    form.setFieldValue('segment', label);
+  }
 
   /** Đọc thông số trong form, gọi backend dự đoán và hiện kết quả. Không lưu máy. */
   async function suggest() {
@@ -68,8 +81,9 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
       const p: SegmentPrediction = r.data.data;
       setPred(p);
       setMathView(null); // đóng cửa sổ toán học của kết quả cũ (nếu còn mở)
-      // Ô "Phân khúc" còn trống thì điền sẵn nhãn AI; nếu nhân viên đã chọn thì không ghi đè.
-      if (!form.getFieldValue('segment')) form.setFieldValue('segment', p.label);
+      // Ô còn trống, hoặc vẫn giữ nhãn AI của lần gợi ý trước: điền nhãn mới. Nhân viên đã tự chọn thì không ghi đè.
+      const current = form.getFieldValue('segment');
+      if (!current || current === aiFilledLabel.current) fillAiLabel(p.label);
     } catch (err: any) {
       // Hiện đúng thông báo từ server thay vì đoán là lỗi ML service
       message.error(
@@ -162,7 +176,7 @@ export function SegmentSuggester({ form }: { form: FormInstance }) {
               <span style={{ fontSize: 13, color: t.warning }}>
                 Bạn đang chọn phân khúc khác với AI (sẽ lưu với nguồn "nhân viên chọn").{' '}
               </span>
-              <Button size="small" onClick={() => form.setFieldValue('segment', pred.label)}>
+              <Button size="small" onClick={() => fillAiLabel(pred.label)}>
                 Dùng nhãn AI
               </Button>
             </div>
